@@ -1,0 +1,5 @@
+{
+  "functions": {
+    "api/db.js": { "includeFiles": "seed.json", "maxDuration": 30 }
+  }
+}

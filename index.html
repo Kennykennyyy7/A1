@@ -1,0 +1,2194 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ระบบจัดสินค้า</title><style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600&display=swap">
+<style>
+/* Layout: sticky tab bar. Stock tab = daily ledger (lots x numbers). Orders tab = list of daily sheets; a sheet = numbers down the side, pulled stock lots on the left, summary, customers on the right (like the paper order slip). */
+:root{
+  --bg:#F1F4F3; --surface:#FFFFFF; --surface-2:#E8EEEC; --line:#D3DCD9;
+  --fg:#16201E; --muted:#586966;
+  --accent:#0E7466; --accent-fg:#FFFFFF; --accent-soft:#D3ECE7; --accent-ink:#0E7466;
+  --ok:#166534; --ok-soft:#DCF1E2; --warn:#8A4A0B; --warn-soft:#FBEBCF; --bad:#B42318; --bad-soft:#FBE0DC;
+  --f-body:"IBM Plex Sans Thai","Noto Sans Thai","Sarabun",system-ui,sans-serif;
+  --f-head:"Prompt","IBM Plex Sans Thai","Noto Sans Thai",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1513; --surface:#16201D; --surface-2:#1E2B27; --line:#2B3B36;
+    --fg:#E5EEEB; --muted:#93A69F;
+    --accent:#34C4AE; --accent-fg:#04201B; --accent-soft:#17403A; --accent-ink:#34C4AE;
+    --ok:#6FE39A; --ok-soft:#163B26; --warn:#F5B65C; --warn-soft:#41300F; --bad:#FF8B7E; --bad-soft:#4A1C17;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1513; --surface:#16201D; --surface-2:#1E2B27; --line:#2B3B36;
+  --fg:#E5EEEB; --muted:#93A69F;
+  --accent:#34C4AE; --accent-fg:#04201B; --accent-soft:#17403A; --accent-ink:#34C4AE;
+  --ok:#6FE39A; --ok-soft:#163B26; --warn:#F5B65C; --warn-soft:#41300F; --bad:#FF8B7E; --bad-soft:#4A1C17;
+  color-scheme: dark;
+}
+/* colour templates (data-pal). Light = default mode of each template; dark variants below */
+:root[data-pal="sun"]{--bg:#FFEFD2;--surface:#FFFBEF;--surface-2:#FBE9B8;--line:#E6D2A4;--fg:#2B2A22;--muted:#6A634D;--accent:#6AB0AF;--accent-fg:#10302F;--accent-soft:#FFF2A5;--accent-ink:#2F6F6D}
+:root[data-pal="sea"]{--bg:#E9F4F0;--surface:#FFFFFF;--surface-2:#CFEAE0;--line:#B2D0C5;--fg:#131B2B;--muted:#4A5A6A;--accent:#2F4A63;--accent-fg:#FFFFFF;--accent-soft:#D6E6EC;--accent-ink:#2F4A63}
+:root[data-pal="sun"][data-theme="dark"]{--bg:#1F2321;--surface:#2A302D;--surface-2:#363E39;--line:#4A544E;--fg:#FFEFD2;--muted:#C2B89F;--accent:#6AB0AF;--accent-fg:#0F2423;--accent-soft:#4A4520;--accent-ink:#FFF2A5}
+:root[data-pal="sea"][data-theme="dark"]{--bg:#131B2B;--surface:#1B2740;--surface-2:#2F4A63;--line:#3F5C77;--fg:#E4F2EC;--muted:#9DB8BF;--accent:#5B91A3;--accent-fg:#0E1522;--accent-soft:#274058;--accent-ink:#CFEAE0}
+@media (prefers-color-scheme: dark){
+  :root[data-pal="sun"]:not([data-theme="light"]){--bg:#1F2321;--surface:#2A302D;--surface-2:#363E39;--line:#4A544E;--fg:#FFEFD2;--muted:#C2B89F;--accent:#6AB0AF;--accent-fg:#0F2423;--accent-soft:#4A4520;--accent-ink:#FFF2A5}
+  :root[data-pal="sea"]:not([data-theme="light"]){--bg:#131B2B;--surface:#1B2740;--surface-2:#2F4A63;--line:#3F5C77;--fg:#E4F2EC;--muted:#9DB8BF;--accent:#5B91A3;--accent-fg:#0E1522;--accent-soft:#274058;--accent-ink:#CFEAE0}
+}
+:root{--yl-soft:#FFF1A8;--yl:#7A5A00}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--yl-soft:#4D4520;--yl:#FFE680}}
+:root[data-theme="dark"]{--yl-soft:#4D4520;--yl:#FFE680}
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+h1,h2,h3{font-family:var(--f-head);font-weight:600;margin:0;line-height:1.35;text-wrap:balance}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1280px;margin:0 auto}
+small{font-size:12px;color:var(--muted)}
+.muted{color:var(--muted)}
+i{font-style:normal}
+
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.topin{display:flex;align-items:flex-end;flex-wrap:wrap;gap:0 28px;padding-top:12px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--f-head);font-weight:600;font-size:18px;padding-bottom:10px}
+.brand svg{width:26px;height:26px;color:var(--accent-ink)}
+.tabs{display:flex;gap:2px;overflow-x:auto;max-width:100%}
+.tabs a{color:var(--muted);text-decoration:none;padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs a:hover{color:var(--fg)}
+.tabs a[aria-current="page"]{color:var(--fg);font-weight:600;border-bottom-color:var(--accent)}
+main{padding-top:20px;display:flex;flex-direction:column;gap:16px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;cursor:pointer;white-space:nowrap;line-height:1.4}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:500}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.sm{padding:3px 9px;font-size:13px}
+.btn.ghost{background:transparent}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.chip.adh{background:#e6f0ff;color:#1d4ed8}
+.chip.tiny{font-size:11px;padding:0 8px;background:var(--warn-soft);color:var(--warn)}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.old{background:var(--warn-soft);color:var(--warn)}
+.chip.age-r{background:var(--bad-soft);color:var(--bad);font-weight:600}
+.chip.age-y{background:var(--yl-soft);color:var(--yl);font-weight:600}
+.chip.age-g{background:var(--ok-soft);color:var(--ok);font-weight:600}
+.m th.agel-r{box-shadow:inset 6px 0 0 var(--bad)}.m th.agel-y{box-shadow:inset 6px 0 0 #E0B400}.m th.agel-g{box-shadow:inset 6px 0 0 var(--ok)}
+.m th.aget-r{box-shadow:inset 0 6px 0 var(--bad)}.m th.aget-y{box-shadow:inset 0 6px 0 #E0B400}.m th.aget-g{box-shadow:inset 0 6px 0 var(--ok)}
+.agel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.chip.live{background:var(--accent-soft);color:var(--accent-ink);padding:1px 10px;border-radius:999px}
+.badge{display:inline-block;border-radius:6px;padding:0 8px;font-size:12px;font-weight:500;white-space:nowrap}
+.badge.m-exact{background:var(--accent-soft);color:var(--accent-ink)}
+.badge.m-total{background:var(--surface-2);color:var(--fg)}
+.badge.m-rest{background:var(--warn-soft);color:var(--warn)}
+.nw{white-space:nowrap}.grn{color:var(--over);font-weight:600}.kgl{display:block;font-size:11px;color:var(--muted);font-weight:400}.kgl.rem{color:var(--accent)}.wcheck{margin-top:8px}
+.wchip.wedit .wi{width:52px;font:inherit;padding:0 3px;border:1px solid var(--line);border-radius:4px;background:transparent;color:inherit;text-align:center}.wchip.wedit .wtxt{display:none}body.ro .wchip.wedit .wtxt{display:inline}
+.wchip{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 6px;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface);max-width:100%;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:7px 14px;cursor:pointer;white-space:nowrap}
+.seg.s button{padding:3px 10px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);font-weight:500}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.callout{border-radius:10px;padding:12px 16px;background:var(--warn-soft);color:var(--warn)}
+.callout.bad{background:var(--bad-soft);color:var(--bad)}
+.callout.info{background:var(--accent-soft);color:var(--fg)}
+.callout ul{margin:6px 0 0;padding-left:20px}
+.callout .btn{margin-top:8px}
+.bar-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.empty{text-align:center;padding:40px 16px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.empty p{color:var(--muted);max-width:46ch}
+.skel{height:120px;border-radius:10px;background:var(--surface-2)}
+.ptitle{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.ptitle h2{font-size:22px}
+.sum{color:var(--muted);font-size:14px}
+.back{display:inline-block;color:var(--accent-ink);text-decoration:none;font-size:14px;align-self:flex-start}
+.back:hover{text-decoration:underline}
+.sec{display:flex;flex-direction:column;gap:10px}
+.sec>h3{font-size:16px;color:var(--muted);font-weight:500}
+.pchips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.pc{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;cursor:pointer;white-space:nowrap}
+.pc[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.daynav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.daynav input[type=date]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px}
+.dchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.dchip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:1px 10px;font-size:12px;cursor:pointer;color:var(--muted)}
+.dchip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft)}
+
+.mx{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table.m{border-collapse:separate;border-spacing:0;width:100%;min-width:480px;font-variant-numeric:tabular-nums}
+.m th,.m td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;font-weight:400}
+.m tbody tr:last-child>*{border-bottom:0}
+.m thead th{background:var(--surface-2);font-size:13px;font-weight:500;line-height:1.3}
+.m .c1{position:sticky;left:0;z-index:1;text-align:left;min-width:170px;background:var(--surface)}
+.m thead .c1{background:var(--surface-2);z-index:2}
+.m .vw{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.m .vn{display:block;font-size:15px;font-weight:600}
+.m td b{display:block;font-size:17px;font-weight:600}
+.m td small{display:block;line-height:1.3}
+.m td.zero,.m th.zero{color:var(--muted)}
+.m tr.r-tot>*{background:var(--surface-2)}
+.m tr.r-tot .c1{background:var(--surface-2)}
+.m tr.grp>*{background:var(--surface-2);text-align:left;font-size:13px;color:var(--muted);font-weight:500;padding:6px 12px}
+.m tr.r-end td b{color:var(--ok)}
+.m .rn{font-weight:600}
+.m .ro2{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.m .edt{float:right}
+.remok{color:var(--ok)!important}
+.remzero{color:var(--warn)!important}
+.bad{color:var(--bad)!important}
+
+/* order sheet */
+.sheet{min-width:0}
+.sheet .c1{min-width:84px;font-family:var(--f-head);font-weight:600;font-size:16px}
+.sheet th.gl{background:var(--accent-soft);color:var(--fg)}
+.sheet th.gs{background:var(--surface-2)}
+.sheet th.gr{background:var(--ok-soft);color:var(--fg)}
+.sheet th.gl .btn,.sheet th.gr .btn{margin-left:8px}
+.sheet th.lh,.sheet th.oh{min-width:112px;vertical-align:top;text-align:left}
+.sheet th.oh.done{opacity:.6}
+.sheet th .rn{display:block;font-size:14px}
+.sheet th .ro2{margin-top:2px}
+.sheet th .oa{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.sheet td.sepl{border-left:2px solid var(--line)}
+.sheet td.calc b{font-size:16px}
+.sheet td.shortc{background:var(--bad-soft)}
+.sheet td.shortc small{color:var(--bad)}
+.sheet td.sumd b{font-size:16px}
+.sheet td.diffok b{color:var(--ok)}
+.sheet td.diffbad b{color:var(--bad)}
+.sheet tr.r-tot td b{font-size:16px}
+.sheet tr.r-kg td{font-size:13px;color:var(--muted)}
+.cin{width:60px;text-align:center;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 2px;font-variant-numeric:tabular-nums;font-size:15px}
+.cin:focus{border-color:var(--accent)}
+.cin[disabled]{opacity:.6}
+body.ro .cin{pointer-events:none}
+
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px;align-items:start}
+.rcard{display:flex;flex-direction:column;gap:6px;color:inherit;text-decoration:none}
+.rcard:hover{border-color:var(--accent)}
+.rlist{display:flex;flex-direction:column;gap:10px}
+.rrow{display:flex;flex-direction:row;align-items:stretch;gap:14px;padding:12px 14px;flex-wrap:wrap}
+.rrow:hover{border-color:var(--accent)}
+.dblk{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px;border-radius:10px;background:var(--accent-soft);color:var(--accent-ink);text-decoration:none;padding:6px 8px;line-height:1.15}
+.dblk .dd{font-family:var(--f-head);font-size:34px;font-weight:600;line-height:1.05}
+.dblk .dm{font-size:16px;font-weight:600}
+.dblk .dw,.dblk .dy{font-size:11px;color:var(--muted)}
+.dblk.sm{min-width:62px}.dblk.sm .dd{font-size:26px}.dblk.sm .dm{font-size:14px}
+.dblk.none{background:var(--surface-2);color:var(--muted)}
+.rmain{flex:1;min-width:160px;color:inherit;text-decoration:none;display:flex;flex-direction:column;gap:4px;justify-content:center}
+.rmain h3{font-size:17px}
+.rside{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:8px}
+@media (max-width:560px){.rside{flex-direction:row;width:100%;justify-content:space-between;align-items:center}}
+.ptitle{align-items:center;flex-wrap:nowrap;gap:12px}
+.prow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.prow .sp{flex:1}.prow-b{display:flex;gap:6px;flex-wrap:wrap}
+.pno{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);align-items:center;justify-content:center;font-weight:600;font-size:14px}
+.fld[hidden]{display:none}
+.daylog{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.dayhead{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.lgh{margin:4px 0 0;font-size:16px}
+.lotlog{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.lotlog .lsum{display:flex;gap:6px;flex-wrap:wrap}
+table.lg td,table.lg th{text-align:left;vertical-align:top;padding:7px 8px}
+table.lg td.pos,table.lg td.num{text-align:right;white-space:nowrap}
+table.lg tr.sub td{color:var(--muted);font-size:14px;padding-top:3px;padding-bottom:3px}
+table.lg tr.gone td{opacity:.65}
+table.lg .pos{color:var(--ok)}
+table.lg a{color:var(--accent-ink)}
+
+.tcol{display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-width:0}
+.tcol h2{margin:0}
+.ttl{font:inherit;font-size:22px;font-weight:600;background:none;border:0;border-bottom:1px dashed var(--line);padding:2px 0;color:var(--fg);cursor:text;text-align:left;font-family:var(--f-head);max-width:100%;overflow-wrap:anywhere}
+.ttl:hover,.ttl:focus-visible{border-bottom-color:var(--accent)}
+.ttl .pen{opacity:.5;font-size:15px;margin-left:6px}
+body.ro .ttl{pointer-events:none;border-bottom-color:transparent}
+body.ro .ttl .pen{display:none}
+.ttl-in{font-size:22px;font-weight:600;padding:2px 6px;border:2px solid var(--accent);border-radius:8px;background:var(--bg);color:var(--fg);width:min(100%,380px);font-family:inherit}
+.pcrd{display:flex;flex-direction:column;gap:10px}
+.pcrd.done{opacity:.65}
+.pcrd h3{font-size:18px}
+table.pt{min-width:0}
+table.pt th,table.pt td{padding:6px 3px}
+table.pt .cin{width:50px;padding:5px 1px}
+table.pt th .btn{padding:2px 6px;font-size:12px}
+table.pt th .rn{font-size:13px}
+.pgn{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.pgn .cell{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg)}
+.pgn .cell.shortc{background:var(--bad-soft);border-color:var(--bad)}
+.pgn .cell label,.pgn .cell span.l{font-size:12px;color:var(--muted)}
+.pgn .cell .cin{width:100%;font-size:18px;padding:8px 4px}
+.pgn .cell b{font-size:20px}
+.pgn .cell small.bad{color:var(--bad)}
+.zbtn{margin-left:auto;margin-bottom:8px}
+.zoomed .btn,.zoomed .seg button,.zoomed .pc,.zoomed .tog{white-space:normal}
+.zoomed .rmain{min-width:0}
+.zoomed .rrow{gap:8px}
+.zoomed .pal{min-width:0}
+.zoomed .ov .dlg{min-width:0}
+.zoomed .rrow{flex-direction:column;align-items:stretch;padding:10px;min-width:0}
+.zoomed .frame{padding:10px}
+.zoomed .rlist>*,.zoomed .frame>*{min-width:0}
+.zoomed .dblk-a{max-width:100%}
+.zoomed .rside{flex-direction:row;flex-wrap:wrap;width:100%;justify-content:space-between;align-items:center}
+.zoomed .dblk{align-self:flex-start}
+.zoomed .chip,.zoomed .wchip,.zoomed .badge{white-space:normal}
+.zoomed .pal .sw i{width:18px}
+.zoomed input[type=date],.zoomed input[type=time],.zoomed .daynav input{min-width:0;max-width:100%}
+.zoomed .daynav{flex-wrap:wrap}
+.zoomed .pgrid,.zoomed .ogrid{grid-template-columns:minmax(0,1fr)}
+.frame{background:var(--surface-2);display:flex;flex-direction:column;gap:14px}
+.frame .sec>h3{color:var(--fg)}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.pal{display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;border:2px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;cursor:pointer;min-width:150px}
+.pal[aria-pressed="true"]{border-color:var(--accent-ink)}
+.pal .sw{display:flex;gap:0;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.pal .sw i{width:30px;height:22px;display:block}
+.rcard h3{font-size:17px}
+.chead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.meta{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:2px}
+.note{font-size:13px;color:var(--muted)}
+.pcard{display:flex;flex-direction:column;gap:10px}
+.pcard .top2{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.pcard h3{font-size:18px}
+.pbtns{display:flex;gap:8px;flex-wrap:wrap}
+.help{display:flex;flex-direction:column;gap:10px}
+.help li{margin-bottom:4px}
+.help ul,.help ol{margin:0;padding-left:20px}
+
+.ov{position:fixed;inset:0;z-index:50;background:rgba(6,12,10,.5);display:flex;align-items:center;justify-content:center;
+  padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.ov.top2{z-index:60}
+.dlg{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:100%;max-width:720px;max-height:100%;display:flex;flex-direction:column;margin:0}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dh h2{font-size:18px}
+.dh .x{border:0;background:transparent;cursor:pointer;font-size:18px;padding:4px 8px;border-radius:6px;color:var(--muted)}
+.dbody{padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;min-height:0}
+.df{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.df .sp{flex:1}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld>label,.lbl{font-size:13px;color:var(--muted);font-weight:500}
+.fld input,.fld select,.fld textarea,.rt input,.vrow2 input,.inl input,.rowx select,.rowx input[type=date],.rowx input[type=time]{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+.fld input:focus,.fld select:focus,.rt input:focus{border-color:var(--accent)}
+.hint{font-size:12px;color:var(--muted)}
+.rowx{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rowx input{width:110px}
+.rowx select{width:auto;min-width:160px}
+.rowx input[type=date],.rowx input[type=time]{width:auto}
+.tog{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;cursor:pointer;font-variant-numeric:tabular-nums}
+.tog[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.tog.ex[aria-pressed="true"]{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.vrow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:8px}
+.live{background:var(--surface-2);border-radius:8px;padding:10px 12px;font-variant-numeric:tabular-nums}
+table.rt{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.rt th,.rt td{padding:6px 6px;text-align:center;border-bottom:1px solid var(--line);font-weight:400;vertical-align:top}
+.rt thead th{font-size:12px;color:var(--muted)}
+.rt thead .vn{display:block;font-size:14px;color:var(--fg);font-weight:600}
+.rt tbody th{text-align:left;font-weight:500;white-space:nowrap;padding-top:14px}
+.rt td input{width:68px;text-align:center;padding:6px 4px}
+.rt td.first{text-align:left;min-width:190px}
+.rt td.first input.nm{width:100%;text-align:left;padding:7px 9px}
+.rt td.first .sub{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.rt td.first .sub input{width:76px;text-align:center}
+.rt .hint{display:block;margin-top:2px;white-space:nowrap}
+.rwrap{overflow-x:auto}
+.inl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.inl input{width:120px}
+.pl-sec{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.pl-sec h3{margin:0;font-size:16px}
+table.pl th.dlot{cursor:grab;text-align:left;vertical-align:top}
+table.pl td.dcell{cursor:grab;text-align:center;font-weight:600;font-size:17px;background:var(--bg)}
+table.pl td.dcell:hover,table.pl td.dcell:focus-visible{outline:2px solid var(--accent)}
+table.pl td.dcell.taken{opacity:.4}
+table.pl th.lt{text-align:left}
+.pl-b{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.pullov .dlg{position:relative;width:min(96vw,760px);height:min(82vh,640px);max-width:98%;max-height:98%}
+.pullov .dbody{flex:1}
+.pullov .dh{gap:6px}.pullov .dh h2{flex:1}
+.pullov .df .pgap{flex:1;min-width:64px}
+.pullov .df .big{padding-left:26px;padding-right:26px;font-size:17px}
+.rz{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;border-radius:0 0 12px 0;
+  background:linear-gradient(135deg,transparent 0 50%,var(--muted) 50% 56%,transparent 56% 66%,var(--muted) 66% 72%,transparent 72% 82%,var(--muted) 82% 88%,transparent 88%)}
+table.pl th.dlot{min-width:84px;max-width:112px;padding:6px}
+table.pl th.dlot b,table.pl th.ulot b{display:block;font-size:14px}
+table.pl th.ulot{vertical-align:top;min-width:84px;max-width:112px;padding:6px;text-align:left}
+table.pl th.ulot .rmx{display:block;width:100%;margin-bottom:4px}
+.pullov table.m{min-width:0}
+.pullov .pl-b{flex-direction:column}
+.pullov .chip{font-size:11px;padding:1px 6px}
+.gsec{margin:14px 0 6px;font-size:17px}.gsec small{color:var(--muted);font-weight:400;font-size:13px}
+.sheet th.grp{background:var(--accent-soft);border-left:2px solid var(--accent);border-right:2px solid var(--accent)}
+.gname{border:1px dashed transparent;background:transparent;font:inherit;font-weight:700;cursor:pointer;color:var(--fg);padding:2px 6px;border-radius:8px}
+.gname:hover,.gname:focus-visible{border-color:var(--accent)}.gname .pen{margin-left:4px;opacity:.6;font-size:.85em}
+.gb{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}
+.mvr{display:inline-flex;gap:3px}
+.gline{margin:12px 0 2px;padding:4px 10px;border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:6px;font-size:16px}
+.addov .dlg{width:min(98vw,1100px);height:min(88vh,760px)}
+.acwrap{overflow:auto;flex:1;min-height:200px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table.ac{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+table.ac th,table.ac td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:6px 8px;vertical-align:top;background:var(--surface);min-width:148px;max-width:190px;text-align:left}
+table.ac th.lbl,table.ac td.lbl{position:sticky;left:0;z-index:2;min-width:112px;max-width:112px;background:var(--bg);font-weight:600;font-size:13px}
+table.ac thead th{position:sticky;top:0;z-index:3}
+table.ac thead tr:nth-child(2) th{top:var(--gh,40px)}
+table.ac th.gh{background:var(--accent-soft);border-left:2px solid var(--accent);border-right:2px solid var(--accent)}
+table.ac th.addc{vertical-align:middle;text-align:center;min-width:130px;background:var(--bg)}
+.addbtn{width:100%;min-height:72px;border:2px dashed var(--accent);border-radius:12px;background:transparent;color:var(--accent-ink,var(--accent));font:inherit;font-weight:700;font-size:16px;cursor:pointer;padding:8px}
+.addbtn:hover{background:var(--accent-soft)}
+table.ac .cn{display:block;font-size:16px;margin:4px 0}
+table.ac .rmx{width:100%}
+table.ac .mv{display:flex;gap:4px;margin-top:4px}
+table.ac td .seg{flex-direction:column;align-items:stretch}
+table.ac td .cin{width:100%}
+table.ac .sec td,table.ac .sec th{background:var(--bg);font-size:12px;color:var(--muted)}
+.gin{width:100%;min-width:90px}
+.pkl{display:flex;flex-direction:column;gap:6px}
+.pkr{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.pkr input{width:22px;height:22px}
+.pkr[hidden]{display:none}
+.over{display:block;color:var(--over);font-weight:700}
+:root{--over:#0b7a4b}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--over:#6fdca0}}:root[data-theme="dark"]{--over:#6fdca0}
+.manual input.cin{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.mnote{color:var(--accent-ink,var(--accent));display:block}.mrev{border:0;background:transparent;cursor:pointer;font-size:15px;color:inherit;padding:0 4px}
+.usebox{border:2px dashed var(--line);border-radius:12px;padding:12px;min-height:96px;display:flex;flex-direction:column;gap:8px}
+.usebox.over{border-color:var(--accent);background:var(--accent-soft)}
+.usebox.empty{align-items:center;justify-content:center;text-align:center}
+.usebox .cin{width:68px}
+.lotpick{display:flex;flex-direction:column;gap:8px}
+.lotpick label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
+.lotpick input{margin-top:5px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:80;max-width:calc(100% - 32px);opacity:0;pointer-events:none}
+.toast.show{opacity:1}
+.toast.bad{background:var(--bad);color:#fff}
+@media (prefers-reduced-motion:no-preference){.toast{transition:opacity .18s}}
+body.ro .w-only{display:none!important}
+@media (max-width:560px){
+  .dh,.dbody,.df{padding-left:14px;padding-right:14px}
+}
+.m small.bad,.m th small.bad{color:var(--bad);font-weight:500}
+/* compact one-page order sheet */
+.wrap.wide{max-width:none}
+table.m.sheet{min-width:0}
+.sheet th,.sheet td{padding:3px 3px}
+.sheet .c1{min-width:0;width:30px;font-size:14px;padding:3px 6px}
+.sheet th.lh{min-width:62px}.sheet th.oh{min-width:80px}.sheet .wchip{white-space:nowrap}
+.sheet th.lh,.sheet th.oh{font-size:12px;text-align:center}
+.sheet th .rn{font-size:12.5px;line-height:1.2;overflow-wrap:anywhere}
+.sheet th .ro2{gap:2px;justify-content:center}
+.sheet .cin{width:40px;padding:3px 1px;font-size:14px}
+.sheet td b{font-size:15px}
+.sheet td.plc{white-space:nowrap}.sheet td.plc small{display:inline;margin-left:1px;font-size:11px;color:var(--muted)}
+.sheet th .ctot{display:block;font-weight:700;font-size:13px;color:var(--accent-ink)}
+.sheet .wchip{border:0;padding:0;font-size:11px}
+.sheet .wchip.wedit .wi{width:38px;font-size:12px}.sheet input[type=number]{-moz-appearance:textfield;appearance:textfield}.sheet input[type=number]::-webkit-inner-spin-button,.sheet input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.sheet th .lx{float:right;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;padding:0 2px;line-height:1}
+.sheet tr.r-act td{vertical-align:top;padding:5px 3px}
+.sheet tr.r-act .oa{display:flex;flex-direction:column;gap:3px;align-items:stretch}
+.sheet tr.r-act .btn{padding:2px 4px;font-size:12px;white-space:normal;line-height:1.2}
+.sheet tr.r-act td.done{opacity:.6}
+.sheet tr.r-act .mvr{display:flex;gap:2px}.sheet tr.r-act .mvr .btn{flex:1}
+.sheet th .cgot{display:block;font-size:12px;font-weight:600}
+.okc{color:var(--over)}.over2{color:var(--over)}
+.modemon{display:block;text-align:center;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:2px 4px;background:var(--surface-2);cursor:default;user-select:none}
+.btn small{display:block;font-size:10px;font-weight:400;opacity:.85}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.acts .modemon{display:inline-block}
+.sheet tr.r-fsum td{vertical-align:top;padding:5px 3px;font-size:12px}
+.sheet .fsl{line-height:1.5}.sheet .fsp{white-space:nowrap;margin:0 2px}.sheet .fsp b{display:inline;font-size:13px}
+.sheet .fst{margin-top:2px}.sheet .fst b{display:inline;font-size:15px}.sheet .fsk{color:var(--muted);font-size:11px}
+.sheet th.sumx,.sheet td.sumx{background:var(--surface-2);min-width:64px}
+.sheet td.sumx b{font-size:16px}
+</style>
+
+<div class="top"><div class="wrap topin">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18l-1.6 9.2a2 2 0 0 1-2 1.8H6.6a2 2 0 0 1-2-1.8L3 9z"/><path d="M8 9l3-5M16 9l-3-5M9 13v4M12 13v4M15 13v4"/></svg>
+    ระบบจัดสินค้า
+  </div>
+  <nav class="tabs" id="nav" aria-label="เมนู"></nav>
+  <button type="button" class="btn sm zbtn" id="zoombtn" aria-label="เปลี่ยนขนาดตัวอักษรและปุ่ม"></button>
+</div></div>
+<datalist id="wlist"><option value="21"><option value="22"><option value="23"></datalist>
+<main class="wrap" id="view"></main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ALLOC-START */
+const EPS = 1e-6, SHORT_EPS = 0.001;
+const K = (a, b) => a + "|" + b;
+const qget = (m, a, b) => Number(m && m[a] && m[a][b]) || 0;
+function weightOf(o, cust, def){
+  if (Number(o.basketKg) > 0) return Number(o.basketKg);
+  if (cust && Number(cust.basketKg) > 0) return Number(cust.basketKg);
+  return def;
+}
+/* Plans one daily sheet. Counted in baskets. `lots` are the stock lots pulled onto the sheet (sorted by priority, old first);
+   each has .avail {colId: baskets} = the amount pulled. Customers order by number (col); each number is drawn from the
+   pulled lots in priority order, skipping lots the customer excludes.
+   Order of processing: exact -> total -> rest, then by creation time. */
+function makePlan(product, lots, orders, custs, def){
+  const cols = (product.cols || []).map(c => c.id);
+  const avail = {}, start = {}, lw = {};
+  lots.forEach(l => { lw[l.id] = Number(l.basketKg) > 0 ? Number(l.basketKg) : def; });
+  lots.forEach(l => cols.forEach(c => { const v = Math.max(0, Number(l.avail && l.avail[c]) || 0); avail[K(l.id, c)] = v; start[K(l.id, c)] = v; }));
+  const rank = { exact: 0, total: 1, rest: 2 };
+  const frz = o => o.status === "packed" && o.frozen && typeof o.frozen === "object";
+  const eff = o => frz(o) ? "exact" : o.mode;
+  const sorted = orders.slice().sort((a, b) =>
+    ((rank[eff(a)] ?? 3) - (rank[eff(b)] ?? 3)) || ((a.seq || 0) - (b.seq || 0)) || (a.id < b.id ? -1 : 1));
+  const res = {};
+  for (const o of sorted){
+    const w = weightOf(o, custs[o.cid], def);
+    const exL = new Set(o.exclLots || []), exC = new Set(o.exclCols || []);
+    const elig = lots.filter(l => !exL.has(l.id));
+    const alloc = {}, allocC = {}, shortC = {};
+    lots.forEach(l => cols.forEach(c => { alloc[K(l.id, c)] = 0; }));
+    cols.forEach(c => { allocC[c] = 0; });
+    /* Stock is counted in lot baskets (weight lw), the order in customer baskets (weight w). Weight is conserved:
+       n customer baskets use n*w/lw lot baskets, so a heavier customer basket means fewer baskets from the same stock. */
+    const pool = c => elig.reduce((s, l) => s + avail[K(l.id, c)] * lw[l.id] / w, 0);
+    const draw = (c, n) => {
+      let rem = n;
+      for (const l of elig){
+        if (rem <= EPS) break;
+        const k = K(l.id, c), f = lw[l.id] / w, t = Math.min(avail[k], rem / f);
+        if (t > 0){ alloc[k] += t; avail[k] -= t; rem -= t * f; }
+      }
+      if (rem < EPS) rem = 0;
+      allocC[c] += n - rem; return n - rem;
+    };
+    let shortBaskets = 0, autoShort = 0;
+    /* manual cells (total / rest orders): the person typed a number for a column; it is taken first, the rest is spread as usual */
+    const mode = eff(o), qtyOf = frz(o) ? o.frozen : (o.qty || {});
+    const man = mode === "exact" ? {} : (o.manual || {});
+    const manC = new Set(Object.keys(man).filter(c => cols.includes(c)));
+    let manGot = 0, manShort = 0;
+    for (const c of manC){
+      const want = Math.max(0, Number(man[c]) || 0), got = want > 0 ? draw(c, Math.min(want, pool(c))) : 0;
+      manGot += got; if (want - got > SHORT_EPS){ shortC[c] = want - got; manShort += want - got; }
+    }
+    if (mode === "exact"){
+      for (const c of cols){
+        const want = Number(qtyOf[c]) || 0;
+        if (want <= 0) continue;
+        const got = draw(c, Math.min(want, pool(c)));
+        const miss = want - got;
+        if (miss > SHORT_EPS){ shortC[c] = miss; shortBaskets += miss; }
+      }
+    } else if (mode === "total"){
+      const T = Math.max(0, Math.floor(Number(o.total) || 0));
+      const cap = {}; let capSum = 0;
+      for (const c of cols){ /* typed cells do not rebalance the others: the plan is made for the full amount, then typed cells replace their own column (so the total can go over or under) */
+        cap[c] = exC.has(c) ? 0 : Math.floor(pool(c) + allocC[c] + EPS); capSum += cap[c]; }
+      const target = Math.min(T, capSum);
+      const base = {}, frac = [];
+      let given = 0;
+      for (const c of cols){
+        const ideal = capSum ? target * cap[c] / capSum : 0;
+        base[c] = Math.floor(ideal + EPS); given += base[c];
+        frac.push({ c, f: ideal - base[c], cap: cap[c] });
+      }
+      frac.sort((a, b) => (b.f - a.f) || (b.cap - a.cap));
+      let left = target - given, guard = 0;
+      while (left > 0 && guard++ < 1000){
+        let moved = false;
+        for (const y of frac){
+          if (left <= 0) break;
+          if (base[y.c] < y.cap){ base[y.c]++; left--; moved = true; }
+        }
+        if (!moved) break;
+      }
+      let autoGot = 0;
+      for (const c of cols) if (base[c] > 0 && !manC.has(c)) autoGot += draw(c, base[c]);
+      shortBaskets = Math.max(0, T - manGot - autoGot); autoShort = T - target;
+    } else {
+      const pct = Math.min(100, Math.max(0, Number(o.percent) || 0));
+      for (const c of cols){
+        if (exC.has(c) || manC.has(c)) continue;
+        const p = pool(c);
+        const take = pct >= 100 ? p : Math.floor(p * pct / 100 + EPS);
+        if (take > 0) draw(c, take);
+      }
+      shortBaskets = manShort;
+    }
+    Object.keys(avail).forEach(k => { if (avail[k] < EPS) avail[k] = 0; });
+    const baskets = cols.reduce((s, c) => s + allocC[c], 0);
+    const base0 = o.mode === "total" ? Math.max(0, Math.floor(Number(o.total) || 0)) : o.mode === "exact" ? (Number(o.ordered) > 0 ? Number(o.ordered) : Math.max(0, Math.floor(Number(o.total) || 0))) : 0;
+    const overBaskets = base0 > 0 ? Math.max(0, Math.round((baskets - base0) * 1e6) / 1e6) : 0;
+    res[o.id] = { w, alloc, allocC, baskets, kg: baskets * w, shortC, shortBaskets, autoShort, overBaskets, base0 };
+  }
+  return { rows: res, remain: avail, start };
+}
+/* Pull more stock onto a sheet until exact and total orders are covered (as far as stock allows).
+   lotsAll: all lots of the product, sorted by priority, each with .received. otherPulled: {lot|col: baskets pulled by other sheets}.
+   Returns the new pulls {lotId: {colId: baskets}}. */
+function autoPull(product, lotsAll, rdPulls, otherPulled, orders, custs, def, maxDate){
+  const cols = (product.cols || []).map(c => c.id);
+  const pulls = JSON.parse(JSON.stringify(rdPulls || {}));
+  const eligible = l => !maxDate || !l.date || l.date <= maxDate;
+  const left = (l, c) => Math.max(0, (Number(l.received && l.received[c]) || 0) - (otherPulled[K(l.id, c)] || 0) - (Number((pulls[l.id] || {})[c]) || 0));
+  const lwt = l => Number(l.basketKg) > 0 ? Number(l.basketKg) : def;
+  const add = (l, c, n) => { pulls[l.id] = pulls[l.id] || {}; pulls[l.id][c] = (Number(pulls[l.id][c]) || 0) + n; };
+  for (let iter = 0; iter < 3000; iter++){
+    const lots = lotsAll.filter(l => pulls[l.id]).map(l => Object.assign({}, l, { avail: pulls[l.id] }));
+    const plan = makePlan(product, lots, orders, custs, def);
+    let changed = false;
+    for (const o of orders){
+      const r = plan.rows[o.id];
+      if (!r || o.status === "packed" || (r.shortBaskets <= SHORT_EPS && !(r.autoShort > SHORT_EPS) && !Object.keys(r.shortC).length)) continue;
+      const exL = new Set(o.exclLots || []), exC = new Set(o.exclCols || []);
+      const w = weightOf(o, custs[o.cid], def);
+      /* hand-typed cells stay inside the stock already pulled: they never cause more stock to be pulled */
+      if (o.mode === "exact"){
+        for (const c of cols){
+          let need = (r.shortC[c] || 0) - 1e-9;
+          for (const l of lotsAll){
+            if (need <= 0) break;
+            if (exL.has(l.id) || !eligible(l)) continue;
+            const f = lwt(l) / w, t = Math.min(Math.ceil(need / f - 1e-9), left(l, c));
+            if (t > 0){ add(l, c, t); need -= t * f; changed = true; }
+          }
+        }
+      } else if (o.mode === "total" && r.autoShort > SHORT_EPS){
+        const need = Math.ceil(r.autoShort - 1e-9);
+        const ca = {}; let cs = 0;
+        for (const c of cols){ ca[c] = exC.has(c) || (o.manual && c in o.manual) ? 0 : Math.floor(lotsAll.reduce((a, l) => a + (exL.has(l.id) || !eligible(l) ? 0 : left(l, c) * lwt(l) / w), 0) + 1e-9); cs += ca[c]; }
+        const tgt = Math.min(need, cs);
+        const base = {}, fr = []; let given = 0;
+        for (const c of cols){ const ideal = cs ? tgt * ca[c] / cs : 0; base[c] = Math.floor(ideal + 1e-9); given += base[c]; fr.push({ c, f: ideal - base[c], cap: ca[c] }); }
+        fr.sort((a, b) => (b.f - a.f) || (b.cap - a.cap));
+        let rest = tgt - given, g2 = 0;
+        while (rest > 0 && g2++ < 1000){ let mv = false; for (const y of fr){ if (rest <= 0) break; if (base[y.c] < y.cap){ base[y.c]++; rest--; mv = true; } } if (!mv) break; }
+        for (const c of cols){ let n = base[c]; for (const l of lotsAll){ if (n <= 1e-9) break; if (exL.has(l.id) || !eligible(l)) continue; const f = lwt(l) / w, t = Math.min(Math.ceil(n / f - 1e-9), left(l, c)); if (t > 0){ add(l, c, t); n -= t * f; changed = true; } } }
+      }
+      if (changed) break;
+    }
+    if (!changed) break;
+  }
+  return pulls;
+}
+/* ALLOC-END */
+
+(function(){
+"use strict";
+const $ = (s, el) => (el || document).querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clone = x => JSON.parse(JSON.stringify(x));
+const round6 = x => Math.round(x * 1e6) / 1e6;
+const fmt = (n, d) => Number(n).toLocaleString("en-US", { maximumFractionDigits: d == null ? 1 : d });
+const fmtB = b => { const r = Math.round(b); return Math.abs(b - r) < 0.005 ? String(r) : fmt(b, 2); };
+const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
+const rid6 = p => p + Math.random().toString(36).slice(2, 8);
+const flat = m => sum(Object.values(m || {}), v => Number(v) || 0);
+const p2 = n => String(n).padStart(2, "0");
+const todayStr = () => { const d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+const nowTime = () => { const d = new Date(); return p2(d.getHours()) + ":" + p2(d.getMinutes()); };
+const fdate = s => { if (!s) return ""; const d = new Date(s + "T00:00:00"); return isNaN(d) ? "" : d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" }); };
+const addDays = (s, n) => { const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+
+const S = { settings: { basketKg: 22 }, products: {}, customers: {}, lots: {}, rounds: {}, orders: {}, logs: {},
+  ready: { settings: false, products: false, customers: false, lots: false, rounds: false, orders: false, logs: false },
+  nodb: false, err: null, slow: false, canWrite: null };
+const HOST_THEME = document.documentElement.getAttribute("data-theme");
+const PALS = { mint: { n: "เขียวมิ้นต์ (ค่าเริ่มต้น)", c: ["#D3ECE7", "#0E7466", "#F1F4F3"] }, sun: { n: "เหลืองพาสเทล", c: ["#FFF2A5", "#6AB0AF", "#FFEFD2"] }, sea: { n: "น้ำเงินทะเล", c: ["#CFEAE0", "#5B91A3", "#2F4A63", "#131B2B"] } };
+const LOOK = { mode: "auto", pal: "mint", zoom: 1 };
+const ZOOMS = [[1, "ปกติ"], [2, "ใหญ่ 2 เท่า"], [3, "ใหญ่ 3 เท่า"]];
+try { const m = localStorage.getItem("look-mode"), q = localStorage.getItem("look-pal"); if (m === "light" || m === "dark") LOOK.mode = m; if (PALS[q]) LOOK.pal = q; const z = Number(localStorage.getItem("look-zoom")); if (z === 2 || z === 3) LOOK.zoom = z; } catch (e) {}
+function applyLook(){
+  const r = document.documentElement;
+  if (LOOK.mode === "auto"){ if (HOST_THEME) r.setAttribute("data-theme", HOST_THEME); else r.removeAttribute("data-theme"); } else r.setAttribute("data-theme", LOOK.mode);
+  if (LOOK.pal === "mint") r.removeAttribute("data-pal"); else r.setAttribute("data-pal", LOOK.pal);
+  if (document.body) document.body.style.zoom = LOOK.zoom === 1 ? "" : String(LOOK.zoom);
+  if (document.body) document.body.classList.toggle("zoomed", LOOK.zoom > 1);
+  const zb = document.getElementById("zoombtn"); if (zb) zb.textContent = "🔍 ขนาด: " + ZOOMS.find(x => x[0] === LOOK.zoom)[1];
+}
+function setZoom(z){ LOOK.zoom = z; try { localStorage.setItem("look-zoom", String(z)); } catch (e) {} applyLook(); render(); }
+applyLook();
+const UI = { tab: "plan", rid: null, spid: null, sday: null };
+const TABS = [["plan","ออเดอร์"],["stock","สต็อกรายวัน"],["log","ประวัติของ"],["customers","ลูกค้า"],["config","ตั้งค่า"]];
+const MODE = { exact: "เจาะเบอร์", total: "รวม ไม่เจาะเบอร์", rest: "เอาที่เหลือ / เอาแต่น้อย" };
+let DB = null, PLANS = {}, PULL = {}, loadTimer = null, rq = 0, pendingRender = false;
+
+const defKg = () => Number(S.settings.basketKg) > 0 ? Number(S.settings.basketKg) : 22;
+const allReady = () => Object.values(S.ready).every(Boolean);
+const byName = (a, b) => String(a.name).localeCompare(String(b.name), "th");
+const sortedProducts = () => {
+  const ord = Array.isArray(S.settings.productOrder) ? S.settings.productOrder : [];
+  const rk = q => { const i = ord.indexOf(q.id); return i >= 0 ? i : 1000 + (q.name === "ส้ม" ? 0 : 1); };
+  return Object.values(S.products).sort((a, b) => rk(a) - rk(b) || (a.createdAt || 0) - (b.createdAt || 0) || byName(a, b));
+};
+function moveProduct(id, how){
+  const ids = sortedProducts().map(q => q.id), i = ids.indexOf(id); if (i < 0) return;
+  ids.splice(i, 1);
+  ids.splice(how === "top" ? 0 : how === "up" ? Math.max(0, i - 1) : Math.min(ids.length, i + 1), 0, id);
+  S.settings.productOrder = ids; schedule();
+  safe(() => DB.doc("settings/main").set(Object.assign({}, S.settings, { productOrder: ids })), "จัดลำดับสินค้าแล้ว");
+}
+const sortedCustomers = () => Object.values(S.customers).sort(byName);
+/* how often each customer has been used (all orders ever) -> frequent ones come first */
+const custFreq = () => { const f = {}; Object.values(S.orders).forEach(o => { f[o.cid] = (f[o.cid] || 0) + 1; }); return f; };
+const freqCustomers = () => { const f = custFreq(); return Object.values(S.customers).sort((a, b) => (f[b.id] || 0) - (f[a.id] || 0) || byName(a, b)); };
+const custGroups = () => Array.from(new Set(Object.values(S.customers).map(c => String(c.group || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "th"));
+/* column groups: adjacent items with the same non-empty .group form one run; every ungrouped item is its own run */
+function grpRuns(arr){
+  const out = [];
+  arr.forEach((x, i) => { const g = String(x.group || ""); const last = out[out.length - 1]; if (g && last && last.g === g) last.to = i; else out.push({ g, from: i, to: i }); });
+  return out;
+}
+function moveUnit(arr, i, dir){
+  const runs = grpRuns(arr), ri = runs.findIndex(r => i >= r.from && i <= r.to), rj = ri + dir;
+  if (ri < 0 || rj < 0 || rj >= runs.length) return arr;
+  const blocks = runs.map(r => arr.slice(r.from, r.to + 1)); const t = blocks[ri]; blocks[ri] = blocks[rj]; blocks[rj] = t;
+  return [].concat(...blocks);
+}
+const canMoveUnit = (arr, i, dir) => { const runs = grpRuns(arr), ri = runs.findIndex(r => i >= r.from && i <= r.to); return ri + dir >= 0 && ri + dir < runs.length; };
+const canMoveIn = (arr, i, dir) => { const j = i + dir; return j >= 0 && j < arr.length && String(arr[j].group || "") === String(arr[i].group || "") && !!arr[i].group; };
+function moveItem(arr, i, dir){ if (arr[i].group){ if (!canMoveIn(arr, i, dir)) return arr; const a = arr.slice(); const t = a[i]; a[i] = a[i + dir]; a[i + dir] = t; return a; } return moveUnit(arr, i, dir); }
+const roundOrders = rid => Object.values(S.orders).filter(o => o.rid === rid).sort((a, b) => (a.seq || 0) - (b.seq || 0));
+const openOrders = () => Object.values(S.orders).filter(o => o.status !== "packed" && S.rounds[o.rid]).sort((a, b) => (a.seq || 0) - (b.seq || 0));
+const lotPrio = (a, b) => ((a.fresh === "old" ? 0 : 1) - (b.fresh === "old" ? 0 : 1)) || String(a.date || "").localeCompare(String(b.date || "")) || (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : 1);
+const lotsOf = (pid, rid) => Object.values(S.lots).filter(l => l.pid === pid && (rid ? l.adhocRid === rid : !l.adhocRid)).sort(lotPrio);
+const isAdhoc = r => !!(r && r.adhoc);
+const adhocChip = r => isAdhoc(r) ? ' <span class="chip tiny adh">เฉพาะกิจ</span>' : "";
+const pullBtn = (r, cls) => isAdhoc(r) ? `<button class="btn ${cls}" data-act="adhocadd" data-id="${esc(r.id)}">+ เพิ่มสต็อก</button>` : `<button class="btn ${cls}" data-act="pull" data-id="${esc(r.id)}">+ ดึงสต็อก</button>`;
+const lotKg = l => Number(l.basketKg) > 0 ? Number(l.basketKg) : defKg();
+const sampleTag = x => x && x.sample ? ' <span class="chip tiny">ตัวอย่าง</span>' : "";
+const roundTitle = (r, p) => r.title || (p ? p.name : "ออเดอร์");
+const lotName = l => String(l.name) + (l.kind ? " (" + l.kind + ")" : "") + (Number(l.basketKg) > 0 ? " ×" + fmt(l.basketKg) : "");
+const lotLabel = l => lotName(l) + (l.fresh === "old" ? " เก่า" : " ใหม่");
+const lotKey = l => (l.date || "") + " " + (l.time || "");
+function ageRanks(lots){
+  const g = {}, M = new Map();
+  lots.forEach(l => { const k = l.pid + "|" + String(l.name || "").trim().toLowerCase(); (g[k] = g[k] || []).push(l); });
+  for (const arr of Object.values(g)){
+    if (arr.length < 2) continue;
+    const keys = Array.from(new Set(arr.map(lotKey))).sort();
+    if (keys.length < 2) continue;
+    arr.forEach(l => { const i = keys.indexOf(lotKey(l)); M.set(l.id, { r: i === 0 ? "r" : i === keys.length - 1 ? "g" : "y" }); });
+  }
+  return M;
+}
+const AGE_TXT = { r: "เก่าสุด", y: "กลาง", g: "ใหม่สุด" };
+const ageChip = (M, l) => { const a = M.get(l.id); const d = l.date ? new Date(l.date + "T00:00:00") : null; return a ? `<span class="chip age-${a.r}">${AGE_TXT[a.r]}${d && !isNaN(d) ? " · " + d.getDate() + "/" + (d.getMonth() + 1) : ""}</span>` : ""; };
+const ageCls = (M, l, pre) => { const a = M.get(l.id); return a ? " " + pre + "-" + a.r : ""; };
+const ageLegend = M => M.size ? '<div class="agel"><span>ชื่อซ้ำกัน เรียงตามวันที่รับเข้า:</span><span class="chip age-r">แดง = เก่าสุด</span><span class="chip age-y">เหลือง = กลาง</span><span class="chip age-g">เขียว = ใหม่สุด</span></div>' : "";
+const freshChip = l => l.fresh === "old" ? '<span class="chip old">เก่า</span>' : '<span class="chip ok">ใหม่</span>';
+const roundsOfProduct = pid => Object.values(S.rounds).filter(r => r.pid === pid);
+const pullSum = (rd, cid) => sum(Object.keys(rd.pulls || {}), lid => qget(rd.pulls, lid, cid));
+
+function normProduct(x){
+  const p = Object.assign({}, x);
+  p.cols = Array.isArray(p.cols) ? p.cols : [];
+  p.word = p.word || "เบอร์";
+  return p;
+}
+function normOrder(x){
+  const o = Object.assign({}, x);
+  const q = {};
+  Object.keys(o.qty || {}).forEach(k => { const v = o.qty[k]; q[k] = v && typeof v === "object" ? sum(Object.values(v), z => Number(z) || 0) : Number(v) || 0; });
+  o.qty = q; o.exclLots = o.exclLots || o.exclRows || []; o.exclCols = o.exclCols || []; o.status = o.status || "open"; o.group = String(o.group || "").trim(); o.manual = o.manual && typeof o.manual === "object" ? o.manual : {};
+  return o;
+}
+function normLot(x){
+  const l = Object.assign({}, x);
+  l.received = l.received && typeof l.received === "object" ? l.received : {};
+  l.fresh = l.fresh === "old" ? "old" : "new"; l.date = l.date || ""; l.name = l.name || "";
+  return l;
+}
+function normRound(x){
+  const r = Object.assign({}, x);
+  r.pulls = r.pulls && typeof r.pulls === "object" ? r.pulls : {};
+  return r;
+}
+/* stock still free to pull onto this sheet from this lot and number (includes what this sheet already pulled) */
+/* what another sheet really takes out of a lot/number, seen from a sheet dated `asOf`:
+   an EARLIER day only keeps what customers actually got (pulled but unused stock goes back to stock);
+   the same day or later keeps everything it pulled (reserved) */
+function takenBy(r2, lid, cid, asOf){
+  const pulled = qget(r2.pulls, lid, cid);
+  if (!pulled) return 0;
+  if (asOf && r2.date && r2.date < asOf){
+    const P = PLANS[r2.id]; if (!P) return pulled;
+    let used = 0; for (const o of roundOrders(r2.id)){ const row = P.rows[o.id]; if (row) used += row.alloc[K(lid, cid)] || 0; }
+    return Math.min(pulled, used);
+  }
+  return pulled;
+}
+function pullMax(rd, l, cid){
+  let other = 0;
+  for (const r2 of Object.values(S.rounds)) if (r2.id !== rd.id) other += takenBy(r2, l.id, cid, rd.date);
+  return Math.max(0, round6((Number(l.received[cid]) || 0) - other));
+}
+function pulledLots(rd, p){
+  return Object.keys(rd.pulls || {}).map(id => S.lots[id]).filter(l => l && l.pid === p.id).sort(lotPrio)
+    .map(l => Object.assign({}, l, { avail: rd.pulls[l.id] || {} }));
+}
+function computeAll(){
+  PULL = {}; PLANS = {};
+  for (const rd of Object.values(S.rounds))
+    Object.keys(rd.pulls || {}).forEach(lid => Object.keys(rd.pulls[lid] || {}).forEach(c => { PULL[K(lid, c)] = (PULL[K(lid, c)] || 0) + (Number(rd.pulls[lid][c]) || 0); }));
+  for (const rd of Object.values(S.rounds)){
+    const p = S.products[rd.pid]; if (!p) continue;
+    const lots = pulledLots(rd, p);
+    const os = roundOrders(rd.id);
+    PLANS[rd.id] = Object.assign(makePlan(p, lots, os, S.customers, defKg()), { lots });
+    /* "เอาที่เหลือ" with hand-typed cells: the baseline is what the system would have given without the typing */
+    for (const o of os){
+      if (o.mode !== "rest" || !Object.keys(o.manual || {}).length) continue;
+      const alt = makePlan(p, lots, os.map(x => x.id === o.id ? Object.assign({}, x, { manual: {} }) : x), S.customers, defKg());
+      const r = PLANS[rd.id].rows[o.id], b = alt.rows[o.id] ? alt.rows[o.id].baskets : 0;
+      r.base0 = b; r.overBaskets = b > 0 ? Math.max(0, Math.round((r.baskets - b) * 1e6) / 1e6) : 0;
+    }
+  }
+}
+
+/* ---------- toast, confirm, modal ---------- */
+let tt = null;
+function toast(msg, bad){
+  const t = $("#toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(tt); tt = setTimeout(() => { t.className = "toast"; }, 3600);
+}
+const errMsg = e => e && e.code === "invalid_argument" ? "บันทึกไม่ได้ คุณอาจไม่มีสิทธิ์แก้ไขข้อมูลหน้านี้"
+  : e && e.code === "quota_exceeded" ? "พื้นที่เก็บข้อมูลเต็ม ลบข้อมูลที่ไม่ใช้แล้วลองใหม่" : "บันทึกไม่สำเร็จ ลองอีกครั้ง";
+async function safe(fn, okMsg){
+  if (!DB){ toast("ยังเชื่อมฐานข้อมูลไม่ได้", true); return false; }
+  try { await fn(); if (okMsg) toast(okMsg); return true; }
+  catch (e) { console.error(e); toast(errMsg(e), true); return false; }
+}
+const MODALS = [];
+function modal(title, bodyHTML, footHTML, cls){
+  const ov = document.createElement("div"); ov.className = "ov " + (cls || "");
+  ov.innerHTML = '<form class="dlg" role="dialog" aria-modal="true"><div class="dh"><h2></h2><button type="button" class="x" data-close aria-label="ปิด">✕</button></div><div class="dbody"></div><div class="df"></div></form>';
+  $("h2", ov).textContent = title;
+  const m = { ov, form: $("form", ov), body: $(".dbody", ov), foot: $(".df", ov), prev: document.activeElement };
+  m.body.innerHTML = bodyHTML || ""; m.foot.innerHTML = footHTML || "";
+  m.close = () => { const i = MODALS.indexOf(m); if (i >= 0) MODALS.splice(i, 1); ov.remove(); if (m.prev && m.prev.focus) try { m.prev.focus(); } catch (e) {} };
+  m.form.addEventListener("click", e => { if (e.target.closest("[data-close]")) m.close(); });
+  document.body.appendChild(ov); MODALS.push(m);
+  return m;
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && MODALS.length) MODALS[MODALS.length - 1].close(); });
+function askConfirm(msg, okText){
+  return new Promise(res => {
+    const m = modal("ยืนยัน", "<p></p>", '<button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn danger"></button>', "top2");
+    $("p", m.body).textContent = msg; $(".btn.danger", m.foot).textContent = okText || "ตกลง";
+    let done = false;
+    const fin = v => { if (done) return; done = true; res(v); };
+    m.form.addEventListener("submit", e => { e.preventDefault(); fin(true); m.close(); });
+    const oc = m.close; m.close = () => { fin(false); oc(); };
+    $(".btn.danger", m.foot).focus();
+  });
+}
+
+/* ---------- shared pieces ---------- */
+const hasSample = () => [S.products, S.customers, S.lots, S.rounds, S.orders].some(m => Object.values(m).some(x => x.sample));
+const noteCard = (k, t, d) => `<div class="callout ${k === "bad" ? "bad" : k === "info" ? "info" : ""}"><b>${t}</b> ${d}</div>`;
+const emptyBlock = (t, d, btn) => `<div class="card empty"><h2>${t}</h2><p>${d}</p>${btn || ""}</div>`;
+function exclShort(o, p){
+  const names = [];
+  (o.exclLots || []).forEach(id => { const l = S.lots[id]; if (l) names.push(l.name + (l.kind ? " " + l.kind : "") + (l.fresh === "old" ? " เก่า" : " ใหม่")); });
+  (o.exclCols || []).forEach(id => { const c = p.cols.find(x => x.id === id); if (c) names.push(p.word + c.name); });
+  return names.length ? "ไม่เอา " + names.join(", ") : "";
+}
+function modeShort(o){
+  if (o.mode === "total") return `รวม ${fmtB(Number(o.total) || 0)} ตะกร้า`;
+  if (o.mode === "rest") return `เอาที่เหลือ ${fmtB(Number(o.percent) || 0)}%`;
+  return "เจาะเบอร์";
+}
+function modeTiny(o){
+  if (o.mode === "total") return "รวม";
+  if (o.mode === "rest") return `เหลือ ${fmtB(Number(o.percent) || 0)}%`;
+  return "เจาะเบอร์";
+}
+function shortText(o, p, r){
+  if (o.mode === "exact") return p.cols.filter(c => r.shortC[c.id]).map(c => `${esc(p.word)} ${esc(c.name)} ขาด ${fmtB(r.shortC[c.id])}`).join(" · ");
+  return `ขาดรวม ${fmtB(r.shortBaskets)} ตะกร้า`;
+}
+function shortList(orders){
+  const out = [];
+  for (const o of orders){
+    if (o.status === "packed") continue;
+    const p = S.products[o.pid], P = PLANS[o.rid], r = p && P && P.rows[o.id];
+    if (r && r.shortBaskets > SHORT_EPS) out.push({ o, p, r });
+  }
+  return out;
+}
+function shortBox(list, rid){
+  if (!list.length) return "";
+  return `<div class="callout bad"><b>ของที่ดึงมาไม่พอ ${list.length} ลูกค้า</b><ul>` + list.map(x =>
+    `<li>${esc((S.customers[x.o.cid] || { name: "ลูกค้าที่ถูกลบ" }).name)}: ${shortText(x.o, x.p, x.r)}</li>`).join("") + "</ul>" +
+    (rid && !isAdhoc(S.rounds[rid]) ? `<button class="btn sm w-only" data-act="autopull" data-id="${esc(rid)}">ดึงสต็อกเพิ่มให้พอ</button>` : "") + "</div>";
+}
+
+/* ---------- render ---------- */
+function render(){
+  rq = 0; pendingRender = false;
+  computeAll();
+  const ae = document.activeElement, aid = ae && ae.id && $("#view").contains(ae) ? ae.id : null;
+  $("#nav").innerHTML = TABS.map(t => `<a href="#${t[0]}"${UI.tab === t[0] ? ' aria-current="page"' : ""}>${t[1]}</a>`).join("");
+  const keep = $(".mx"), sl = keep ? keep.scrollLeft : 0;
+  let h = "";
+  if (S.nodb) h = noteCard("bad", "ยังเชื่อมฐานข้อมูลไม่ได้", "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กดรีเฟรชหน้านี้เพื่อลองใหม่ ถ้ายังไม่หายให้รอสักครู่แล้วลองอีกครั้ง");
+  else if (S.err) h = noteCard("bad", "โหลดข้อมูลไม่สำเร็จ", "ลองรีเฟรชหน้านี้ (รหัส: " + esc(S.err) + ")");
+  else if (!allReady()) h = (S.slow ? noteCard("warn", "ยังโหลดข้อมูลไม่เสร็จ", "อาจเป็นเพราะอินเทอร์เน็ตช้า รอสักครู่หรือลองรีเฟรช") : "") + '<div class="skel"></div><div class="skel"></div>';
+  else {
+    if (S.canWrite === false) h += noteCard("info", "คุณเปิดดูได้อย่างเดียว", "ถ้าต้องการช่วยกรอกข้อมูล ให้เจ้าของหน้านี้ให้สิทธิ์ผู้ร่วมใช้งานในเมนูแชร์");
+    if (hasSample()) h += `<div class="callout info"><b>มีข้อมูลตัวอย่างอยู่</b> ลองกดดูได้เลย เมื่อพร้อมแล้วลบตัวอย่างทิ้ง ข้อมูลที่คุณเพิ่มเองจะไม่ถูกลบ<br><button class="btn sm w-only" data-act="rmsample">ลบข้อมูลตัวอย่างทั้งหมด</button></div>`;
+    h += UI.tab === "stock" ? viewStock() : UI.tab === "log" ? viewLog() : UI.tab === "customers" ? viewCustomers() : UI.tab === "config" ? viewConfig() : (UI.rid ? viewRound() : viewRounds());
+  }
+  $("#view").innerHTML = h;
+  $("#view").classList.toggle("wide", !!(UI.tab === "plan" && UI.rid));
+  fitSheet();
+  const mx = $(".mx"); if (mx && sl) mx.scrollLeft = sl;
+  if (aid){ const el = document.getElementById(aid); if (el){ el.focus(); try { el.select(); } catch (e) {} } }
+}
+/* shrink the order sheet to fit the screen width (no sideways scrolling) as far as is still readable */
+function fitSheet(){
+  const mx = $(".mx"), t = mx && mx.querySelector("table.sheet"); if (!t) return;
+  t.style.zoom = "";
+  const need = t.scrollWidth, avail = mx.clientWidth;
+  if (need > avail + 1) t.style.zoom = String(Math.max(0.5, Math.floor(avail / need * 100) / 100));
+}
+let fitT = 0; window.addEventListener("resize", () => { clearTimeout(fitT); fitT = setTimeout(fitSheet, 120); });
+function schedule(){
+  if (rq) return;
+  const ae = document.activeElement;
+  if (ae && ae.tagName === "INPUT" && ae.type === "number" && $("#view").contains(ae) && ae.value !== ae.defaultValue){ pendingRender = true; return; }
+  rq = requestAnimationFrame(render);
+}
+
+
+/* ---------- log: where each owner's stock went ---------- */
+function roundEvents(rd){
+  const p = S.products[rd.pid], P = PLANS[rd.id]; if (!p || !P) return [];
+  const out = [], os = roundOrders(rd.id);
+  for (const l of P.lots){
+    const pulled = {};
+    for (const c of p.cols){ const v = qget(rd.pulls, l.id, c.id); if (v > EPS) pulled[c.id] = round6(v); }
+    if (!Object.keys(pulled).length) continue;
+    const gives = [];
+    for (const o of os){
+      const row = P.rows[o.id]; if (!row) continue;
+      const g = {}; let t = 0;
+      for (const c of p.cols){ const v = row.alloc[K(l.id, c.id)] || 0; if (v > EPS){ g[c.id] = round6(v); t += v; } }
+      if (t > EPS) gives.push({ cname: S.customers[o.cid] ? S.customers[o.cid].name : "(ลูกค้าที่ถูกลบ)", by: g, n: round6(t) });
+    }
+    const left = {};
+    for (const c of p.cols){ const d = round6((pulled[c.id] || 0) - sum(gives, g => g.by[c.id] || 0)); if (d > EPS) left[c.id] = d; }
+    out.push({ lid: l.id, rid: rd.id, date: rd.date || "", title: roundTitle(rd, p), pulled, gives, left });
+  }
+  return out;
+}
+function viewLog(){
+  const prods = sortedProducts();
+  let h = `<div class="bar-row"><div><h2>ประวัติของ</h2><div class="sum">แยกเป็นรายวัน ดูได้ว่าวันนั้นซื้อของเข้ามาเท่าไหร่ ขายออกให้ลูกค้าคนไหนไปเท่าไหร่ และเหลือเท่าไหร่ ใบสั่งของที่ลบไปแล้วยังเก็บประวัติไว้ที่นี่</div></div></div>`;
+  if (!prods.length) return h + emptyBlock("ยังไม่มีสินค้า", "เพิ่มสินค้าและเติมสต็อกก่อน ประวัติจะขึ้นให้เอง", "");
+  if (!UI.lpid || !S.products[UI.lpid]) UI.lpid = UI.spid && S.products[UI.spid] ? UI.spid : prods[0].id;
+  if (!UI.lview){ try { UI.lview = localStorage.getItem("lview"); } catch (e) {} if (UI.lview !== "in" && UI.lview !== "out") UI.lview = "both"; }
+  const p = S.products[UI.lpid], today = todayStr(), view = UI.lview;
+  h += '<div class="pchips" role="group" aria-label="เลือกสินค้า">' + prods.map(q => `<button type="button" class="pc" data-act="lpick" data-id="${esc(q.id)}" aria-pressed="${q.id === p.id}">${esc(q.name)}</button>`).join("") + "</div>";
+  const lotsAll = lotsOf(p.id);
+  const owners = Array.from(new Set(lotsAll.map(l => String(l.name || "").trim())));
+  const own = owners.includes(UI.lown) ? UI.lown : "";
+  h += '<div class="pchips" role="group" aria-label="เลือกเจ้าของ"><button type="button" class="pc" data-act="lown" data-v="" aria-pressed="' + (own === "") + '">ทุกเจ้าของ</button>' + owners.map(n => `<button type="button" class="pc" data-act="lown" data-v="${esc(n)}" aria-pressed="${n === own}">${esc(n)}</button>`).join("") + "</div>";
+  h += `<div class="bar-row"><small>ดู</small><div class="seg" role="group" aria-label="ซื้อเข้าหรือขายออก">${[["in", "ซื้อเข้า"], ["out", "ขายออก"], ["both", "ดูทั้งคู่"]].map(x => `<button type="button" data-act="lview" data-v="${x[0]}" aria-pressed="${view === x[0]}">${x[1]}</button>`).join("")}</div></div>`;
+  const lots = lotsAll.filter(l => !own || String(l.name || "").trim() === own);
+  if (!lots.length) return h + emptyBlock("ยังไม่มีสต็อกของสินค้านี้", "กดเติมสต็อกในหน้าสต็อกรายวัน", "");
+  const lotIds = new Set(lots.map(l => l.id)), AG = ageRanks(lots);
+  const live = Object.values(S.rounds).filter(r => r.pid === p.id).flatMap(roundEvents).filter(e => lotIds.has(e.lid));
+  const gone = Object.values(S.logs || {}).filter(x => x.pid === p.id && !S.rounds[x.rid]).flatMap(x => (x.events || []).map(e => Object.assign({}, e, { gone: true }))).filter(e => lotIds.has(e.lid) || (!own && !S.lots[e.lid]));
+  const evs = live.concat(gone);
+  const ctext = by => p.cols.filter(c => by && by[c.id] > EPS).map(c => esc(c.name) + ": " + fmtB(by[c.id])).join(" · ");
+  const recvOf = l => p.cols.reduce((m, c) => { const v = Number(l.received[c.id]) || 0; if (v > EPS) m[c.id] = v; return m; }, {});
+  const days = Array.from(new Set(lots.map(l => l.date || "").concat(evs.map(e => e.date || "")))).sort().reverse();
+  const hasIn = d => lots.some(l => (l.date || "") === d), hasOut = d => evs.some(e => (e.date || "") === d && (e.gives || []).length);
+  const shown = days.filter(d => view === "in" ? hasIn(d) : view === "out" ? hasOut(d) : (hasIn(d) || hasOut(d)));
+  if (!shown.length) return h + emptyBlock(view === "in" ? "ยังไม่มีการซื้อเข้า" : view === "out" ? "ยังไม่มีการขายออก" : "ยังไม่มีประวัติ", view === "out" ? "ขายออกจะขึ้นเมื่อมีลูกค้าในใบสั่งของ" : "เติมสต็อกในหน้าสต็อกรายวัน", "");
+  const freeAt = D => sum(lots.filter(l => l.date && l.date <= D), l => sum(Object.values(recvOf(l)), z => z) - sum(live.filter(e => e.lid === l.id && e.date <= D), e => e.date < today ? sum(e.gives, g => g.n) : sum(Object.values(e.pulled), z => z)));
+  for (const d of shown){
+    const ins = lots.filter(l => (l.date || "") === d).sort((a, b) => (a.time || "").localeCompare(b.time || "") || (a.createdAt || 0) - (b.createdAt || 0));
+    const outs = evs.filter(e => (e.date || "") === d && (e.gives || []).length);
+    const inTot = sum(ins, l => sum(Object.values(recvOf(l)), z => z)), outTot = sum(outs, e => sum(e.gives, g => g.n));
+    const back = sum(live.filter(e => (e.date || "") === d && d < today), e => sum(Object.values(e.left), z => z));
+    h += `<div class="card daylog"><div class="dayhead">${dateBlock(d, "sm")}<div class="meta">${inTot > EPS ? `<span class="chip ok">ซื้อเข้า ${fmtB(inTot)}</span>` : ""}${outTot > EPS ? `<span class="chip old">ขายออก ${fmtB(round6(outTot))}</span>` : ""}${back > EPS ? `<span class="chip">ไม่ได้ใช้ คืนสต็อก ${fmtB(round6(back))}</span>` : ""}${d ? `<span class="chip">เหลือ${d === today ? "ตอนนี้" : "สิ้นวัน"} ${fmtB(round6(freeAt(d)))}</span>` : ""}</div></div>`;
+    if (view !== "out" && ins.length){
+      h += `<h4 class="lgh">ซื้อเข้า</h4><div class="mx"><table class="m lg"><thead><tr><th>ชุด / ของใคร</th><th>ตะกร้า</th><th>แยกตาม${esc(p.word)}</th></tr></thead><tbody>${ins.map(l => `<tr><td><b>${esc(l.name)}${Number(l.basketKg) > 0 ? " ×" + fmt(l.basketKg) : ""}</b> ${freshChip(l)} ${ageChip(AG, l)}${l.time ? ` <small>${esc(l.time)} น.</small>` : ""}${l.kind ? ` <span class="chip">${esc(l.kind)}</span>` : ""}${l.note ? ` <small>${esc(l.note)}</small>` : ""}</td><td class="pos"><b>+${fmtB(sum(Object.values(recvOf(l)), z => z))}</b></td><td>${ctext(recvOf(l))}</td></tr>`).join("")}</tbody></table></div>`;
+    }
+    if (view !== "in" && outs.length){
+      const rows = [];
+      outs.forEach(e => { const l = S.lots[e.lid]; e.gives.forEach(g => rows.push({ e, l, g })); });
+      rows.sort((a, b) => a.g.cname.localeCompare(b.g.cname, "th") || (a.l ? lotKey(a.l) : "").localeCompare(b.l ? lotKey(b.l) : ""));
+      h += `<h4 class="lgh">ขายออก</h4><div class="mx"><table class="m lg"><thead><tr><th>ลูกค้า</th><th>ของใคร</th><th>ตะกร้า</th><th>แยกตาม${esc(p.word)}</th></tr></thead><tbody>${rows.map(x => `<tr class="${x.e.gone ? "gone" : ""}"><td><b>${esc(x.g.cname)}</b>${x.e.gone ? ' <span class="chip">ใบที่ลบแล้ว</span>' : ` <small><a href="#round-${esc(x.e.rid)}">${esc(x.e.title)}</a></small>`}</td><td>${x.l ? esc(lotName(x.l)) + " " + freshChip(x.l) + " " + ageChip(AG, x.l) : "<i class='muted'>(ชุดที่ถูกลบ)</i>"}</td><td class="num"><b>−${fmtB(x.g.n)}</b></td><td>${ctext(x.g.by)}</td></tr>`).join("")}</tbody></table></div>`;
+    }
+    h += "</div>";
+  }
+  return h;
+}
+
+/* ---------- orders: list of daily sheets ---------- */
+function dateBlock(date, cls){
+  const d = date ? new Date(date + "T00:00:00") : null;
+  if (!d || isNaN(d)) return `<span class="dblk none ${cls || ""}"><b class="dd">–</b><span class="dm">ไม่ระบุวัน</span></span>`;
+  const L = (o) => d.toLocaleDateString("th-TH", o);
+  return `<span class="dblk ${cls || ""}"><span class="dw">${esc(L({ weekday: "short" }))}</span><b class="dd">${d.getDate()}</b><span class="dm">${esc(L({ month: "short" }))}</span><span class="dy">${esc(L({ year: "numeric" }))}</span></span>`;
+}
+function renameRound(rid, btn){
+  const r = S.rounds[rid]; if (!r || S.canWrite === false) return;
+  const inp = document.createElement("input");
+  inp.className = "ttl-in"; inp.value = r.title || ""; inp.maxLength = 80; inp.placeholder = roundTitle({ title: "" }, S.products[r.pid]); inp.setAttribute("aria-label", "ชื่อใบสั่งของ");
+  btn.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = async save => {
+    if (done) return; done = true;
+    const v = inp.value.trim();
+    if (save && v !== (r.title || "")){ r.title = v; render(); await safe(() => DB.doc("rounds/" + rid).update({ title: v }), "เปลี่ยนชื่อแล้ว"); }
+    else render();
+  };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); finish(true); } else if (e.key === "Escape"){ e.preventDefault(); finish(false); } });
+  inp.addEventListener("blur", () => finish(true));
+}
+async function deleteRound(rid){
+  const r = S.rounds[rid]; if (!r) return false;
+  const p = S.products[r.pid], os = roundOrders(rid), pulled = sum(Object.keys(r.pulls || {}), lid => flat(r.pulls[lid]));
+  const msg = `ลบใบสั่งของวันที่ ${fdate(r.date) || "(ไม่ระบุวัน)"}${p ? " (" + p.name + ")" : ""} พร้อมลูกค้า ${os.length} ราย? ลบแล้วกู้คืนและกลับไปแก้ไขไม่ได้` + (pulled && !isAdhoc(r) ? ` สต็อกที่ดึงมา ${fmtB(pulled)} ตะกร้าจะคืนเข้าสต็อก` : "") + (isAdhoc(r) ? " (ใบเฉพาะกิจ สต็อกที่กรอกไว้จะถูกลบด้วย ไม่กระทบสต็อกจริง)" : "");
+  if (!(await askConfirm(msg, "ลบถาวร"))) return false;
+  return await safe(async () => {
+    const ev = roundEvents(r);
+    if (ev.length) await DB.doc("logs/" + rid).set({ pid: r.pid, rid, date: r.date || "", title: roundTitle(r, p), deletedAt: Date.now(), events: ev });
+    for (const o of os) await DB.doc("orders/" + o.id).delete();
+    if (isAdhoc(r)) for (const l of Object.values(S.lots)) if (l.adhocRid === rid) await DB.doc("lots/" + l.id).delete();
+    await DB.doc("rounds/" + rid).delete();
+  }, "ลบใบสั่งของแล้ว (ประวัติยังเก็บไว้ในหน้าประวัติของ)");
+}
+function roundStats(r){
+  const os = roundOrders(r.id), P = PLANS[r.id]; let b = 0, kg = 0, open = 0, done = 0;
+  for (const o of os){
+    const row = P && P.rows[o.id]; if (row){ b += row.baskets; kg += row.kg; }
+    if (o.status === "packed") done++; else open++;
+  }
+  const pulled = sum(Object.keys(r.pulls || {}), lid => flat(r.pulls[lid]));
+  return { n: os.length, open, done, b, kg, pulled };
+}
+function viewRounds(){
+  if (!UI.rview){ try { UI.rview = localStorage.getItem("rview"); } catch (e) {} if (UI.rview !== "grid") UI.rview = "list"; }
+  const rs = Object.values(S.rounds).filter(r => S.products[r.pid]).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+  let h = `<div class="sec"><div><h2>ออเดอร์</h2><div class="sum">แต่ละวันทำเป็นใบสั่งของ 1 ใบ ซ้ายคือสต็อกที่ดึงมาใช้ ขวาคือลูกค้าแต่ละคน ใบเก่าเปิดดูย้อนหลังได้</div></div><div class="pbtns"><button class="btn primary w-only" data-act="newround">+ สร้างใบสั่งของใหม่</button></div></div>`;
+  if (!rs.length) return h + emptyBlock("ยังไม่มีใบสั่งของ", Object.keys(S.products).length ? "กด สร้างใบสั่งของใหม่ เลือกสินค้าที่จะแยก ดึงสต็อกมาวางซ้าย แล้วใส่ลูกค้าทางขวา" : "เริ่มจากเพิ่มสินค้าและเติมสต็อกในแท็บ สต็อกรายวัน ก่อน", Object.keys(S.products).length ? '<button class="btn primary w-only" data-act="newround">+ สร้างใบสั่งของใหม่</button>' : '<a class="btn primary" href="#stock">ไปเติมสต็อก</a>');
+  const items = rs.map(r => ({ r, p: S.products[r.pid], st: roundStats(r) }));
+  const card = x => {
+    const status = x.st.n === 0 ? '<span class="chip">ยังไม่มีลูกค้า</span>' : x.st.open > 0 ? '<span class="chip live">กำลังจัด</span>' : '<span class="chip ok">จัดครบแล้ว</span>';
+    const href = "#round-" + esc(x.r.id);
+    return `<div class="card rrow"><a class="dblk-a" href="${href}" style="display:flex;text-decoration:none" aria-label="เปิดใบสั่งของ">${dateBlock(x.r.date)}</a><a class="rmain" href="${href}"><h3>${esc(roundTitle(x.r, x.p))}${sampleTag(x.r)}</h3><div class="meta"><span class="chip">${esc(x.p.name)}</span>${adhocChip(x.r)}</div><div class="sum">${isAdhoc(x.r) ? "สต็อกเฉพาะกิจ" : "ดึงสต็อก"} ${fmtB(x.st.pulled)} ตะกร้า · ${x.st.n} ลูกค้า ${fmtB(x.st.b)} ตะกร้า (${fmt(x.st.kg)} กก.)${x.st.open && x.st.done ? ` · จัดแล้ว ${x.st.done}` : ""}</div></a><div class="rside">${status}<button type="button" class="btn sm danger w-only" data-act="delround" data-id="${esc(x.r.id)}">ลบ</button></div></div>`;
+  };
+  const active = items.filter(x => x.st.open > 0 || x.st.n === 0), past = items.filter(x => !(x.st.open > 0 || x.st.n === 0));
+  h += shortBox(shortList(openOrders()), null);
+  const tog = `<div class="bar-row"><strong>รายการใบสั่งของ</strong><div class="seg s" role="group" aria-label="รูปแบบการแสดง"><button type="button" data-act="rview" data-v="list" aria-pressed="${UI.rview !== "grid"}">เรียงลงมา</button><button type="button" data-act="rview" data-v="grid" aria-pressed="${UI.rview === "grid"}">เป็นคอลัมน์</button></div></div>`;
+  h += `<div class="card frame">${tog}`;
+  if (active.length) h += `<div class="sec"><h3>กำลังจัด</h3><div class="${UI.rview === "grid" ? "pgrid" : "rlist"}">${active.map(card).join("")}</div></div>`;
+  if (past.length) h += `<div class="sec"><h3>ใบสั่งของที่ผ่านมา</h3><div class="${UI.rview === "grid" ? "pgrid" : "rlist"}">${past.map(card).join("")}</div></div>`;
+  h += "</div>";
+  return h;
+}
+
+
+/* phone portrait layout: stock table on top, then one card per customer */
+const isPhone = () => UI.rv === "phone" || (UI.rv !== "sheet" && window.matchMedia("(max-width:640px)").matches);
+/* leftover stock of one number after all customers (lot baskets and kg) */
+const leftOf = (P, lots, cid) => ({ b: round6(sum(lots, l => (P.remain[K(l.id, cid)] || 0))), kg: round6(sum(lots, l => (P.remain[K(l.id, cid)] || 0) * lotKg(l))) });
+const advOn = () => { if (UI.adv == null){ try { UI.adv = localStorage.getItem("adv") === "1"; } catch (e) { UI.adv = false; } } return !!UI.adv; };
+/* leftover shown as kilograms whenever it is not a whole basket (or in advanced mode), never as a computed fraction */
+const leftTxt = lf => lf.kg <= EPS && lf.b <= EPS ? "–" : (advOn() || Math.abs(lf.b - Math.round(lf.b)) > 0.005) ? (lf.b >= 0.995 ? "เหลือ " : "เศษ ") + '<span class="nw">' + fmt(lf.kg, 2) + " กก.</span>" : "เหลือ " + fmtB(lf.b);
+/* view weight: 0 = each lot's own weight; otherwise the stock side and summary are shown as baskets of that weight (rounded down), from the kg we really have */
+const viewW = () => { if (UI.vw === undefined){ try { const v = Number(localStorage.getItem("vw")); UI.vw = v > 0 ? v : 0; } catch (e) { UI.vw = 0; } } return UI.vw; };
+function sumView(r, P, lots, orders, cid){
+  const pk = sum(lots, l => qget(r.pulls, l.id, cid) * lotKg(l)), pb = sum(lots, l => qget(r.pulls, l.id, cid)), lk = leftOf(P, lots, cid).kg;
+  const uk = sum(orders, o => (P.rows[o.id].allocC[cid] || 0) * P.rows[o.id].w), vw = viewW(), V = vw || (pb > EPS ? pk / pb : 0);
+  const f = kg => V > 0 ? Math.floor(kg / V + 1e-6) : 0;
+  return { pk, uk, lk, V, pr: pb, pb: vw ? f(pk) : pb, ub: f(uk), lb: f(lk) };
+}
+/* totals never mix numbers: baskets are added per number as shown, and the leftover is only a weight */
+const sumViewTot = a => ({ pk: sum(a, x => x.pk), uk: sum(a, x => x.uk), lk: sum(a, x => x.lk), pb: sum(a, x => x.pb), ub: sum(a, x => x.ub) });
+const leftKgTxt = v => v.lk <= EPS ? "–" : fmt(v.lk, 2) + " กก.";
+const leftRem = v => { const r = v.lk - v.lb * v.V; return r < 0.005 ? 0 : r; };
+const leftCell = v => v.lk <= EPS ? "–" : fmtB(v.lb) + (leftRem(v) > 0 ? ` <span class="nw grn">(${fmt(leftRem(v), 2)} กก.)</span>` : "");
+const kgPull = (r, lots, cid) => sum(lots, l => qget(r.pulls, l.id, cid) * lotKg(l));
+function weightCheck(r, P, lots, cols, orders){
+  const pk = sum(cols, c => kgPull(r, lots, c.id)), uk = sum(orders, o => P.rows[o.id].kg), lk = sum(cols, c => leftOf(P, lots, c.id).kg), ok = Math.abs(pk - uk - lk) < 0.01;
+  return `<div class="sum wcheck">ตรวจน้ำหนัก: ดึงมา <b>${fmt(pk, 2)}</b> กก. = ลูกค้าใช้ <b>${fmt(uk, 2)}</b> + เศษเหลือในสต็อก <b>${fmt(lk, 2)}</b> กก. ${ok ? "✓ ตรงกัน" : "✗ ไม่ตรง"}</div>`;
+}
+/* what the customer asked for, what they have now, and whether the two match */
+function ordSum(o, row){
+  const dem = o.mode === "rest" ? fmtB(Number(o.percent) || 0) + "%" : fmtB(row.base0 || flat(o.qty)) + " ตก.";
+  let cmp = "";
+  if (row.shortBaskets > SHORT_EPS) cmp = `<span class="bad">ขาด ${fmtB(row.shortBaskets)}</span>`;
+  else if (row.overBaskets > SHORT_EPS) cmp = `<span class="over2">เกิน ${fmtB(row.overBaskets)}</span>`;
+  else if (row.base0 > 0) cmp = `<span class="okc">✓ ตรง</span>`;
+  return { dem, cmp };
+}
+const lockBtn = (o, cls) => o.status === "packed"
+  ? `<button type="button" class="btn sm primary ${cls || ""}" data-act="done" data-id="${esc(o.id)}" title="กดเพื่อปลดล็อก">🔒 ล็อกแล้ว</button>`
+  : `<button type="button" class="btn sm ghost ${cls || ""}" data-act="done" data-id="${esc(o.id)}" title="ล็อกคอลัมน์นี้ ตัวเลขจะค้างและแก้ไม่ได้จนกว่าจะปลดล็อก">🔓 ล็อก</button>`;
+function phoneRound(r, p, P, lots, orders, cols, st){
+  const AG = ageRanks(lots);
+  const totPull = sum(cols, c => pullSum(r, c.id)), totUsed = sum(orders, o => P.rows[o.id].baskets);
+  let h = `<div class="card pcrd"><div class="bar-row"><h3>${isAdhoc(r) ? "สต็อกเฉพาะกิจ" : "สต็อกที่ดึงมาใช้"}</h3>${pullBtn(r, "sm primary w-only")}</div>`;
+  if (!lots.length) h += '<p class="muted">${isAdhoc(r) ? "ยังไม่มีสต็อก กด + เพิ่มสต็อก แล้วกรอกจำนวนเอง" : "ยังไม่ได้ดึงสต็อก กด + ดึงสต็อก หรือใส่ลูกค้าก่อนแล้วกด ดึงตามออเดอร์ ให้ระบบดึงให้"}</p>';
+  else {
+    h += `<div class="mx"><table class="m pt"><thead><tr><th>${esc(p.word)}</th>${lots.map(l => `<th class="${ageCls(AG, l, "aget").trim()}"><span class="rn">${esc(l.name)}${Number(l.basketKg) > 0 ? " ×" + fmt(l.basketKg) : ""}</span><span class="ro2">${freshChip(l)}${ageChip(AG, l)}</span>${isAdhoc(r) ? `<button class="btn sm ghost w-only" data-act="editlot" data-id="${esc(l.id)}">แก้</button>` : ""}<button class="btn sm ghost w-only" data-act="rmlot" data-id="${esc(r.id)}" data-lid="${esc(l.id)}">${isAdhoc(r) ? "ลบ" : "เอาออก"}</button></th>`).join("")}<th>เหลือ/ขาด</th></tr></thead><tbody>`;
+    for (const c of cols){
+      const pulled = pullSum(r, c.id), used = sum(orders, o => P.rows[o.id].allocC[c.id] || 0), sh = sum(orders, o => P.rows[o.id].shortC[c.id] || 0), lf = leftOf(P, lots, c.id), diff = lf.b;
+      h += `<tr><th scope="row" class="rn">${esc(c.name)}</th>${lots.map(l => { const pv = qget(r.pulls, l.id, c.id);
+        return `<td><input class="cin w-only" type="number" inputmode="decimal" step="any" min="0" id="pl-${esc(l.id)}-${esc(c.id)}" data-pl="${esc(l.id)}|${esc(c.id)}" value="${pv > 0 ? esc(pv) : ""}" placeholder="–" aria-label="ดึง ${esc(lotName(l))} ${esc(p.word + " " + c.name)}"><small>มี ${fmtB(pullMax(r, l, c.id))}</small></td>`; }).join("")}` +
+        (sh > SHORT_EPS ? `<td class="diffbad"><b>ขาด ${fmtB(sh)}</b></td>` : `<td class=""><b>${leftCell(sumView(r, P, lots, orders, c.id))}</b></td>`) + "</tr>";
+    }
+    h += `<tr class="r-tot"><th scope="row">รวม</th>${lots.map(l => `<td><b>${fmtB(sum(cols, c => qget(r.pulls, l.id, c.id)))}</b></td>`).join("")}<td><b>${leftKgTxt(sumViewTot(cols.map(c => sumView(r, P, lots, orders, c.id))))}</b></td></tr></tbody></table></div>`;
+  }
+  h += `<div class="sum">ดึงมา ${fmtB(totPull)} ตะกร้าสต็อก · ลูกค้าใช้ ${fmtB(totUsed)} ตะกร้า · เหลือ ${leftKgTxt(sumViewTot(cols.map(c => sumView(r, P, lots, orders, c.id))))}</div>${advOn() ? weightCheck(r, P, lots, cols, orders) : ""}</div>`;
+  h += `<div class="bar-row"><h3>ลูกค้า (${orders.length})</h3><button class="btn sm primary w-only" data-act="addord" data-id="${esc(r.id)}">+ ลูกค้า</button></div>`;
+  if (!orders.length) h += '<div class="card"><p class="muted">ยังไม่มีลูกค้า กด + ลูกค้า</p></div>';
+  let prevG = "";
+  for (const o of orders){
+    const c = S.customers[o.cid], row = P.rows[o.id], done = o.status === "packed", ex = exclShort(o, p);
+    if (o.group && o.group !== prevG) h += `<h3 class="gline">${esc(o.group)}</h3>`;
+    prevG = o.group || "";
+    h += `<div class="card pcrd${done ? " done" : ""}"><div class="chead"><div><h3>${c ? esc(c.name) : "<i class='muted'>ลูกค้าที่ถูกลบ</i>"}${done ? " 🔒" : ""}</h3><div class="meta"><span class="badge m-${esc(o.mode)}" title="รูปแบบการจัดตอนนี้">${esc(modeShort(o))}</span><span class="wchip">${fmt(row.w)} กก./ตก.</span></div>${ex ? `<small class="bad">${esc(ex)}</small>` : ""}${o.note ? `<div class="note">${esc(o.note)}</div>` : ""}</div><div><div class="big">${fmtB(row.baskets)} ตะกร้า</div><div class="sum" style="text-align:right">${fmt(row.kg)} กก.</div>${(() => { const sm = ordSum(o, row); return `<div class="sum" style="text-align:right">สั่ง ${esc(sm.dem)} ${sm.cmp}</div>`; })()}</div></div><div class="pgn">`;
+    let any = false;
+    for (const cc of cols){
+      const got = row.allocC[cc.id] || 0, sh = row.shortC[cc.id] || 0;
+      if (o.mode === "exact"){
+        any = true; const qv = Number(o.qty[cc.id]) || 0;
+        h += `<div class="cell${sh > SHORT_EPS ? " shortc" : ""}"><label for="qc-${esc(o.id)}-${esc(cc.id)}">${esc(p.word)} ${esc(cc.name)}</label><input class="cin w-only"${o.status === "packed" ? " disabled" : ""} type="number" inputmode="decimal" step="any" min="0" id="qc-${esc(o.id)}-${esc(cc.id)}" data-qc="${esc(o.id)}|${esc(cc.id)}" value="${qv > 0 ? esc(qv) : ""}" placeholder="–">${sh > SHORT_EPS ? `<small class="bad">ได้ ${fmtB(got)} ขาด ${fmtB(sh)}</small>` : ""}</div>`;
+      } else {
+        any = true; const isM = !!(o.manual && cc.id in o.manual);
+        h += `<div class="cell${isM ? " manual" : ""}${sh > SHORT_EPS ? " shortc" : ""}"><label for="qm-${esc(o.id)}-${esc(cc.id)}">${esc(p.word)} ${esc(cc.name)}</label><input class="cin w-only"${o.status === "packed" ? " disabled" : ""} type="number" inputmode="decimal" step="any" min="0" id="qm-${esc(o.id)}-${esc(cc.id)}" data-qm="${esc(o.id)}|${esc(cc.id)}" value="${got > EPS ? esc(round6(got)) : ""}" placeholder="–">${isM ? `<small class="mnote">แก้เอง <button type="button" class="mrev w-only" data-act="mrev" data-id="${esc(o.id)}" data-c="${esc(cc.id)}" aria-label="คืนค่าเฉลี่ย">↺</button></small>` : ""}${sh > SHORT_EPS ? `<small class="bad">ได้ ${fmtB(got)} ขาด ${fmtB(sh)}</small>` : ""}</div>`;
+      }
+    }
+    h += "</div>";
+    if (!any) h = h.replace(/<div class="pgn"><\/div>$/, '<p class="muted">ยังไม่ได้ของ</p>');
+    if (row.overBaskets > SHORT_EPS) h += `<div class="tflag over">เกินที่สั่ง ${fmtB(row.overBaskets)} ตะกร้า (${o.mode === "rest" ? "เดิม" : "สั่ง"} ${fmtB(row.base0)})</div>`;
+    if (o.mode !== "exact" && row.shortBaskets > SHORT_EPS) h += `<div class="tflag">ขาดรวม ${fmtB(row.shortBaskets)} ตะกร้า</div>`;
+    h += `<div class="acts w-only"><button class="btn sm" data-act="editord" data-id="${esc(o.id)}"${done ? " disabled" : ""}>ตั้งค่า</button>${o.mode !== "exact" && Object.keys(o.manual || {}).length ? `<button class="btn sm ghost" data-act="manreset" data-id="${esc(o.id)}"${done ? " disabled" : ""}>↺ เฉลี่ยใหม่</button>` : ""}${lockBtn(o)}</div></div>`;
+  }
+  h += `<div class="card"><div class="sum">รวมลูกค้า ${fmtB(totUsed)} ตะกร้า (${fmt(st.kg)} กก.)${st.done ? ` · จัดแล้ว ${st.done}/${st.n}` : ""}</div></div>`;
+  return h;
+}
+
+/* ---- column groups on the sheet ---- */
+function runOf(oid){ const os = roundOrders((S.orders[oid] || {}).rid), i = os.findIndex(o => o.id === oid); if (i < 0) return null; const r = grpRuns(os).find(x => i >= x.from && i <= x.to); return { os, i, run: r, items: os.slice(r.from, r.to + 1) }; }
+async function reseq(oldArr, newArr){
+  const seqs = oldArr.map(o => Number(o.seq) || 0).sort((a, b) => a - b);
+  const u = new Set(seqs).size === seqs.length ? seqs : seqs.map((_, i) => (seqs[0] || Date.now()) + i);
+  await safe(async () => { for (let i = 0; i < newArr.length; i++) if ((Number(newArr[i].seq) || 0) !== u[i]) await DB.doc("orders/" + newArr[i].id).update({ seq: u[i] }); });
+}
+function moveOnSheet(oid, dir, block){
+  const x = runOf(oid); if (!x) return;
+  const out = block ? moveUnit(x.os, x.i, dir) : moveItem(x.os, x.i, dir);
+  if (out !== x.os) reseq(x.os, out);
+}
+async function ungroupRun(oid){
+  const x = runOf(oid); if (!x || !x.run.g) return;
+  await safe(async () => { for (const o of x.items) await DB.doc("orders/" + o.id).update({ group: "" }); }, "ปลดกลุ่มแล้ว ย้ายคอลัมน์ได้อิสระ");
+}
+function renameGroup(oid, btn){
+  const x = runOf(oid); if (!x || !x.run.g || S.canWrite === false) return;
+  const inp = document.createElement("input"); inp.className = "ttl-in gin"; inp.value = x.run.g; inp.maxLength = 40; inp.setAttribute("aria-label", "ชื่อกลุ่ม");
+  btn.replaceWith(inp); inp.focus(); inp.select(); let done = false;
+  const finish = async save => {
+    if (done) return; done = true; const v = inp.value.trim();
+    if (save && v !== x.run.g){ x.items.forEach(o => { o.group = v; }); render(); await safe(async () => { for (const o of x.items) await DB.doc("orders/" + o.id).update({ group: v }); }, "เปลี่ยนชื่อกลุ่มแล้ว"); }
+    else render();
+  };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); finish(true); } else if (e.key === "Escape"){ e.preventDefault(); finish(false); } });
+  inp.addEventListener("blur", () => finish(true));
+}
+
+/* ---------- orders: one daily sheet ---------- */
+function viewRound(){
+  const r = S.rounds[UI.rid], back = '<a class="back" href="#plan">← ใบสั่งของทั้งหมด</a>';
+  if (!r) return back + emptyBlock("ไม่พบใบสั่งของนี้", "อาจถูกลบไปแล้ว", '<a class="btn" href="#plan">กลับไปรายการ</a>');
+  const p = S.products[r.pid];
+  if (!p) return back + emptyBlock("สินค้าของใบนี้ถูกลบไปแล้ว", "เปิดดูไม่ได้", "");
+  if (!p.cols.length) return back + emptyBlock("สินค้านี้ยังไม่มี" + esc(p.word), "เพิ่มในหน้าแก้ไขสินค้าก่อน", `<button class="btn primary w-only" data-act="editprod" data-id="${esc(p.id)}">แก้ไขสินค้า</button>`);
+  const P = PLANS[r.id], lots = P.lots, orders = roundOrders(r.id), cols = p.cols, st = roundStats(r);
+  const nL = Math.max(1, lots.length), nO = Math.max(1, orders.length);
+  let h = back;
+  h += `<div class="bar-row"><div class="ptitle">${dateBlock(r.date, "sm")}<div class="tcol"><h2><button type="button" class="ttl" data-act="rename" data-id="${esc(r.id)}" title="กดเพื่อเปลี่ยนชื่อ">${esc(roundTitle(r, p))}${sampleTag(r)}<span class="pen" aria-hidden="true">✎</span></button></h2><span class="chip">${esc(p.name)}</span>${adhocChip(r)}</div></div><div class="pbtns w-only">${isAdhoc(r) ? "" : `<button class="btn" data-act="restock" data-id="${esc(p.id)}">+ เติมสต็อก</button>`}<button class="btn" data-act="editround" data-id="${esc(r.id)}">แก้ไขใบสั่งของ</button>${isAdhoc(r) ? "" : `<button class="btn" data-act="autopull" data-id="${esc(r.id)}">ดึงตามออเดอร์</button>`}</div>${DL ? `<button class="btn" data-act="xlsx" data-id="${esc(r.id)}">ส่งออก Excel</button>` : ""}</div>`;
+  if (r.note) h += `<div class="note">${esc(r.note)}</div>`;
+  h += shortBox(shortList(orders), r.id);
+  if (!UI.rv){ try { UI.rv = localStorage.getItem("rv"); } catch (e) {} if (UI.rv !== "sheet" && UI.rv !== "phone") UI.rv = "auto"; }
+  h += `<div class="bar-row" style="flex-wrap:wrap;gap:8px 16px"><span class="rowx"><small>มุมมอง</small><span class="seg s" role="group" aria-label="มุมมอง">${[["auto", "อัตโนมัติ"], ["sheet", "ตาราง"], ["phone", "มือถือแนวตั้ง"]].map(x => `<button type="button" data-act="rv" data-v="${x[0]}" aria-pressed="${UI.rv === x[0]}">${x[1]}</button>`).join("")}</span></span>`;
+  { const vw = viewW(); h += `<span class="rowx"><small>ฝั่งสต็อกเป็นตะกร้าละ</small><span class="seg s" role="group" aria-label="น้ำหนักตะกร้าที่ใช้แสดง">${[[0, "ตามเดิม"], [21, "21"], [22, "22"], [23, "23"]].map(x => `<button type="button" data-act="vw" data-v="${x[0]}" aria-pressed="${vw === x[0]}">${x[1]}</button>`).join("")}</span><input class="cin" id="vw" type="number" inputmode="decimal" step="any" min="1" placeholder="อื่นๆ" value="${vw && ![21, 22, 23].includes(vw) ? esc(vw) : ""}" style="width:64px" aria-label="น้ำหนักตะกร้าที่ใช้แสดง กก."></span>`;
+    h += `<button type="button" class="btn sm${advOn() ? " primary" : " ghost"}" data-act="adv" aria-pressed="${advOn()}" title="แสดงน้ำหนักกิโลและเศษของแต่ละเบอร์">โหมดละเอียด (กก. / เศษ)</button></div>`;
+    if (vw) h += `<div class="sum">ช่อง ดึง / ใช้ / เหลือ และแถวรวม แสดงเป็นตะกร้าละ ${fmt(vw)} กก. คิดจากกิโลจริง ปัดลงเป็นตะกร้าเต็ม ในวงเล็บคือน้ำหนักที่เหลือจริง ส่วนช่องลูกค้ายังใช้น้ำหนักของลูกค้าแต่ละคน</div>`; }
+  if (isPhone()) return h + phoneRound(r, p, P, lots, orders, cols, st);
+  h += `<div class="sum">ดึงมา ${fmtB(st.pulled)} ตะกร้า · ลูกค้า ${fmtB(st.b)} ตะกร้า (${fmt(st.kg)} กก.)${st.done ? ` · จัดแล้ว ${st.done}/${st.n}` : ""} · <details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--accent-ink)">วิธีใช้</summary> พิมพ์จำนวนตะกร้าในช่องได้เลย ซ้ายคือจำนวนที่ดึงจากสต็อก (ตัวเลขเล็ก /N คือมีให้ดึงทั้งหมด) ขวาคือที่ลูกค้าสั่ง ลูกค้าแบบ รวม/เอาที่เหลือ ระบบเฉลี่ยให้ แต่พิมพ์ทับช่องไหนก็ได้ ที่เหลือจะเฉลี่ยใหม่ และยังขึ้นว่าขาดตามที่สั่งไว้แต่แรก ปุ่มตั้งค่า/ล็อกเบอร์/จัดแล้ว อยู่ใต้ตาราง</details></div>`;
+  /* header */
+  const AG = ageRanks(lots);
+  h += ageLegend(AG);
+  const totUsedAll = sum(orders, o => P.rows[o.id].baskets);
+  h += `<div class="mx"><table class="m sheet"><thead><tr><th class="c1" rowspan="2">${esc(p.word)}</th>`;
+  h += `<th class="gl" colspan="${nL}">${isAdhoc(r) ? "สต็อกเฉพาะกิจ" : "สต็อกที่ดึงมาใช้"} ${pullBtn(r, "sm w-only")}</th><th class="gs" colspan="3">สรุป</th>`;
+  const addB = `<button class="btn sm primary w-only" data-act="addord" data-id="${esc(r.id)}">+ ลูกค้า</button>`;
+  if (!orders.length) h += `<th class="gr" colspan="1">ลูกค้า ${addB}</th>`;
+  else {
+    const gruns = []; grpRuns(orders).forEach(g => { const last = gruns[gruns.length - 1]; if (!g.g && last && !last.g) last.to = g.to; else gruns.push(Object.assign({}, g)); });
+    gruns.forEach((g, gi) => {
+      const n = g.to - g.from + 1, first = orders[g.from];
+      if (g.g) h += `<th class="gr grp" colspan="${n}">${gi === 0 ? addB + " " : ""}<button type="button" class="gname" data-act="gren" data-id="${esc(first.id)}" title="กดเพื่อเปลี่ยนชื่อกลุ่ม">${esc(g.g)}<span class="pen" aria-hidden="true">✎</span></button><span class="gb w-only"><button type="button" class="btn sm ghost" data-act="gmv" data-dir="-1" data-id="${esc(first.id)}" aria-label="ย้ายกลุ่มไปซ้าย"${canMoveUnit(orders, g.from, -1) ? "" : " disabled"}>◀</button><button type="button" class="btn sm ghost" data-act="gmv" data-dir="1" data-id="${esc(first.id)}" aria-label="ย้ายกลุ่มไปขวา"${canMoveUnit(orders, g.from, 1) ? "" : " disabled"}>▶</button><button type="button" class="btn sm ghost" data-act="gun" data-id="${esc(first.id)}">ปลดกลุ่ม</button></span></th>`;
+      else h += `<th class="gr" colspan="${n}">${gi === 0 ? "ลูกค้า " + addB : ""}</th>`;
+    });
+    h += `<th class="gs gsx" colspan="1">สรุป</th>`;
+  }
+  h += "</tr><tr>";
+  h += lots.length ? lots.map(l => `<th class="lh${ageCls(AG, l, "aget")}"><button type="button" class="lx w-only" data-act="rmlot" data-id="${esc(r.id)}" data-lid="${esc(l.id)}" title="${isAdhoc(r) ? "ลบชุดนี้" : "เอาชุดนี้ออกจากใบ"}" aria-label="เอาออก ${esc(l.name)}">✕</button>${isAdhoc(r) ? `<button type="button" class="lx w-only" data-act="editlot" data-id="${esc(l.id)}" title="แก้ไขชุดนี้" aria-label="แก้ไข ${esc(l.name)}" style="right:auto;left:2px">✎</button>` : ""}<span class="rn">${esc(l.name)}${Number(l.basketKg) > 0 ? " ×" + fmt(l.basketKg) : ""}</span><span class="ro2">${freshChip(l)}${ageChip(AG, l)}${l.kind ? `<span class="chip">${esc(l.kind)}</span>` : ""}</span></th>`).join("") : '<th class="zero">ยังไม่ได้ดึงสต็อก</th>';
+  h += "<th>ดึง</th><th>ใช้</th><th>เหลือ/ขาด</th>";
+  h += orders.length ? orders.map(o => {
+    const c = S.customers[o.cid], row = P.rows[o.id], done = o.status === "packed", ex = exclShort(o, p);
+    const sm = ordSum(o, row);
+    return `<th class="oh${done ? " done" : ""}"><span class="rn">${done ? "🔒 " : ""}${c ? esc(c.name) : "<i class='muted'>ลูกค้าที่ถูกลบ</i>"}${sampleTag(c)}</span><span class="ctot">สั่ง ${esc(sm.dem)}</span><span class="cgot" title="จำนวนที่ได้ตอนนี้เทียบกับที่สั่ง">ได้ ${fmtB(row.baskets)} ${sm.cmp}</span><span class="wchip wedit"><input class="wi w-only"${done ? " disabled" : ""} type="number" inputmode="decimal" step="any" min="1" list="wlist" data-wo="${esc(o.id)}" value="${esc(round6(row.w))}" aria-label="น้ำหนักต่อตะกร้า กก. ของ ${c ? esc(c.name) : "ลูกค้า"}"><span class="wtxt">${fmt(row.w)}</span> กก./ตก.</span>${ex ? `<small class="bad">${esc(ex)}</small>` : ""}</th>`;
+  }).join("") + `<th class="oh sumx sepl"><span class="rn">รวมลูกค้า</span><span class="ctot">${fmtB(totUsedAll)} ตก.</span><span class="cgot">${fmt(st.kg)} กก.</span></th>` : '<th class="zero">ยังไม่มีลูกค้า</th>';
+  h += "</tr></thead><tbody>";
+  /* body: one row per number */
+  for (const c of cols){
+    const pulled = pullSum(r, c.id), used = sum(orders, o => (P.rows[o.id] ? P.rows[o.id].allocC[c.id] || 0 : 0)), shortSum = sum(orders, o => (P.rows[o.id] ? P.rows[o.id].shortC[c.id] || 0 : 0));
+    const lf = leftOf(P, lots, c.id), diff = lf.b, sv = sumView(r, P, lots, orders, c.id), adv = advOn(), usedKg = sum(orders, o => (P.rows[o.id].allocC[c.id] || 0) * P.rows[o.id].w);
+    h += `<tr><th class="c1" scope="row">${esc(c.name)}</th>`;
+    h += lots.length ? lots.map(l => {
+      const pv = qget(r.pulls, l.id, c.id), mx = pullMax(r, l, c.id);
+      return `<td class="plc"><input class="cin w-only" type="number" inputmode="decimal" step="any" min="0" id="pl-${esc(l.id)}-${esc(c.id)}" data-pl="${esc(l.id)}|${esc(c.id)}" value="${pv > 0 ? esc(pv) : ""}" placeholder="–" aria-label="ดึง ${esc(lotName(l))} ${esc(p.word + " " + c.name)}"><small title="มีให้ดึง ${fmtB(mx)}">/${fmtB(mx)}</small></td>`;
+    }).join("") : '<td class="zero">–</td>';
+    h += `<td class="sumd sepl"><b>${pulled > EPS ? fmtB(sv.pb) : "–"}</b>${adv && pulled > EPS ? `<small class="kgl">${fmt(kgPull(r, lots, c.id), 2)} กก.</small>` : ""}</td><td class="sumd"><b>${used > EPS ? fmtB(sv.ub) : "–"}</b>${adv && used > EPS ? `<small class="kgl">${fmt(usedKg, 2)} กก.</small>` : ""}</td>`;
+    h += shortSum > SHORT_EPS ? `<td class="sumd diffbad"><b>ขาด ${fmtB(shortSum)}</b></td>` : `<td class="sumd "><b>${leftCell(sv)}</b></td>`;
+    h += orders.length ? orders.map((o, i) => {
+      const row = P.rows[o.id], got = row.allocC[c.id] || 0, s = row.shortC[c.id] || 0, sep = i === 0 ? " sepl" : "";
+      if (o.mode === "exact"){
+        const qv = Number(o.qty[c.id]) || 0;
+        return `<td class="${s > SHORT_EPS ? "shortc" : ""}${sep}"><input class="cin w-only"${o.status === "packed" ? " disabled" : ""} type="number" inputmode="decimal" step="any" min="0" id="qc-${esc(o.id)}-${esc(c.id)}" data-qc="${esc(o.id)}|${esc(c.id)}" value="${qv > 0 ? esc(qv) : ""}" placeholder="–" aria-label="${esc((S.customers[o.cid] || { name: "ลูกค้า" }).name)} ${esc(p.word + " " + c.name)}">${s > SHORT_EPS ? `<small>ได้ ${fmtB(got)} ขาด ${fmtB(s)}</small>` : ""}</td>`;
+      }
+      const isM = !!(o.manual && c.id in o.manual);
+      return `<td class="calc${sep}${isM ? " manual" : ""}${s > SHORT_EPS ? " shortc" : ""}"><input class="cin w-only"${o.status === "packed" ? " disabled" : ""} type="number" inputmode="decimal" step="any" min="0" id="qm-${esc(o.id)}-${esc(c.id)}" data-qm="${esc(o.id)}|${esc(c.id)}" value="${got > EPS ? esc(round6(got)) : ""}" placeholder="–" aria-label="${esc((S.customers[o.cid] || { name: "ลูกค้า" }).name)} ${esc(p.word + " " + c.name)} (แก้เองได้)">${isM ? `<small class="mnote">แก้เอง <button type="button" class="mrev w-only" data-act="mrev" data-id="${esc(o.id)}" data-c="${esc(c.id)}" aria-label="คืนค่าเฉลี่ย" title="คืนค่าที่ระบบเฉลี่ยให้">↺</button></small>` : ""}${s > SHORT_EPS ? `<small class="bad">ได้ ${fmtB(got)} ขาด ${fmtB(s)}</small>` : ""}${adv && got > EPS ? `<small class="kgl">${fmt(got * row.w, 2)} กก.</small>` : ""}</td>`;
+    }).join("") + `<td class="sumx sepl"><b>${used > EPS ? fmtB(used) : "–"}</b></td>` : '<td class="zero sepl">–</td>';
+    h += "</tr>";
+  }
+  /* totals */
+  const totPull = sum(cols, c => pullSum(r, c.id)), totUsed = sum(orders, o => P.rows[o.id].baskets), svT = sumViewTot(cols.map(c => sumView(r, P, lots, orders, c.id)));
+  h += `<tr class="r-tot"><th class="c1" scope="row">รวม (ตะกร้า)</th>` + (lots.length ? lots.map(l => `<td><b>${fmtB(sum(cols, c => qget(r.pulls, l.id, c.id)))}</b></td>`).join("") : "<td>–</td>") +
+    `<td class="sepl"><b>${fmtB(svT.pb)}</b></td><td><b>${fmtB(svT.ub)}</b></td><td><b>${leftKgTxt(svT)}</b></td>` +
+    (orders.length ? orders.map((o, i) => { const row = P.rows[o.id]; return `<td class="${i === 0 ? "sepl" : ""}"><b>${fmtB(row.baskets)}</b>${row.shortBaskets > SHORT_EPS ? `<small class="bad">ขาด ${fmtB(row.shortBaskets)}</small>` : ""}${row.overBaskets > SHORT_EPS ? `<small class="over">เกิน ${fmtB(row.overBaskets)} (${o.mode === "rest" ? "เดิม" : "สั่ง"} ${fmtB(row.base0)})</small>` : ""}</td>`; }).join("") + `<td class="sumx sepl"><b>${fmtB(totUsedAll)}</b></td>` : '<td class="sepl">–</td>') + "</tr>";
+  h += `<tr class="r-tot r-kg"><th class="c1" scope="row">น้ำหนัก (กก.)</th>` + (lots.length ? lots.map(l => `<td>${fmt(sum(cols, c => qget(r.pulls, l.id, c.id)) * lotKg(l))}</td>`).join("") : "<td>–</td>") +
+    `<td class="sepl">${fmt(sum(lots, l => sum(cols, c => qget(r.pulls, l.id, c.id)) * lotKg(l)))}</td><td>${fmt(st.kg)}</td><td>${fmt(sum(cols, c => leftOf(P, lots, c.id).kg))}</td>` +
+    (orders.length ? orders.map((o, i) => `<td class="${i === 0 ? "sepl" : ""}">${fmt(P.rows[o.id].kg)}</td>`).join("") + `<td class="sumx sepl">${fmt(st.kg)}</td>` : '<td class="sepl">–</td>') + "</tr>";
+  if (orders.length) h += `<tr class="r-act w-only"><th class="c1" scope="row"></th><td colspan="${nL + 3}"></td>` + orders.map((o, i) => {
+    const done = o.status === "packed", ix = orders.indexOf(o);
+    const dis = done ? " disabled" : "";
+    return `<td class="${i === 0 ? "sepl" : ""}${done ? " done" : ""}"><span class="oa"><button class="btn sm ghost" data-act="editord" data-id="${esc(o.id)}"${dis} title="ตั้งค่าออเดอร์ (ตอนนี้: ${esc(modeShort(o))})">ตั้งค่า</button><span class="modemon" title="รูปแบบการจัดตอนนี้">${esc(modeTiny(o))}</span>${o.mode !== "exact" && Object.keys(o.manual || {}).length ? `<button class="btn sm ghost" data-act="manreset" data-id="${esc(o.id)}"${dis} title="ล้างตัวเลขที่แก้เอง กลับไปเฉลี่ยตามปกติ">↺ เฉลี่ยใหม่</button>` : ""}${lockBtn(o)}${orders.length > 1 ? `<span class="mvr"><button type="button" class="btn sm ghost" data-act="omv" data-dir="-1" data-id="${esc(o.id)}" aria-label="ย้ายไปซ้าย"${done || !(o.group ? canMoveIn(orders, ix, -1) : canMoveUnit(orders, ix, -1)) ? " disabled" : ""}>◀</button><button type="button" class="btn sm ghost" data-act="omv" data-dir="1" data-id="${esc(o.id)}" aria-label="ย้ายไปขวา"${done || !(o.group ? canMoveIn(orders, ix, 1) : canMoveUnit(orders, ix, 1)) ? " disabled" : ""}>▶</button></span>` : ""}</span></td>`;
+  }).join("") + `<td class="sepl"></td></tr>`;
+  h += "</tbody></table></div>";
+  if (advOn()) h += weightCheck(r, P, lots, cols, orders);
+  if (!lots.length) h += isAdhoc(r) ? emptyBlock("ยังไม่มีสต็อก", "ใบเฉพาะกิจกรอกสต็อกเอง ไม่ดึงจากสต็อกจริง กด + เพิ่มสต็อก ใส่ชื่อชุดและจำนวนตะกร้า", `<div class="pbtns w-only">${pullBtn(r, "primary")}</div>`) : emptyBlock("ยังไม่ได้ดึงสต็อกมาวาง", "กด + ดึงสต็อก เลือกชุดที่จะใช้วันนี้ (เช่น ตะวัน เก่า / ใหม่) หรือใส่ลูกค้าก่อนแล้วกด ดึงตามออเดอร์ ให้ระบบดึงให้", `<div class="pbtns w-only"><button class="btn primary" data-act="pull" data-id="${esc(r.id)}">+ ดึงสต็อก</button><button class="btn" data-act="restock" data-id="${esc(p.id)}">+ เติมสต็อก</button></div>`);
+  return h;
+}
+
+
+/* ---------- export to Excel (.xlsx built by hand: no library, works offline once downloaded) ---------- */
+let DL = null;
+const CRC_T = (() => { const t = []; for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files){
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  for (const f of files){
+    const nm = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const lh = new Uint8Array([0x50,0x4b,3,4, 20,0, 0,8, 0,0, 0,0, 0,0x21, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), 0,0]);
+    parts.push(lh, nm, data);
+    cen.push(new Uint8Array([0x50,0x4b,1,2, 20,0, 20,0, 0,8, 0,0, 0,0, 0,0x21, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), 0,0, 0,0, 0,0, 0,0, 0,0,0,0, ...u32(off)]), nm);
+    off += lh.length + nm.length + data.length;
+  }
+  const cs = cen.reduce((s, x) => s + x.length, 0);
+  const end = new Uint8Array([0x50,0x4b,5,6, 0,0, 0,0, ...u16(files.length), ...u16(files.length), ...u32(cs), ...u32(off), 0,0]);
+  return new Blob([...parts, ...cen, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+const xesc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+const colLetter = i => { let s = ""; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+/* rows: array of arrays; cell = value | {v, s} where s: 0 plain, 1 bold, 2 bold+grey fill, 3 red */
+function buildXlsx(rows, widths, sheetName){
+  let sd = "";
+  rows.forEach((r, ri) => {
+    let cs = "";
+    r.forEach((c, ci) => {
+      if (c == null || c === "") return;
+      const v = typeof c === "object" ? c.v : c, st = typeof c === "object" ? c.s || 0 : 0, ref = colLetter(ci) + (ri + 1);
+      if (v == null || v === "") return;
+      cs += typeof v === "number" ? `<c r="${ref}" s="${st}"><v>${v}</v></c>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`;
+    });
+    sd += `<row r="${ri + 1}">${cs}</row>`;
+  });
+  const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  return zipStore([
+    { name: "[Content_Types].xml", data: X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { name: "_rels/.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: "xl/workbook.xml", data: X + `<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xesc(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: "xl/styles.xml", data: X + `<styleSheet ${NS}><fonts count="3"><font><sz val="11"/><name val="Tahoma"/></font><font><b/><sz val="11"/><name val="Tahoma"/></font><font><sz val="11"/><color rgb="FFB42318"/><name val="Tahoma"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EEEC"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+    { name: "xl/worksheets/sheet1.xml", data: X + `<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="3" topLeftCell="B4" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${sd}</sheetData></worksheet>` },
+  ]);
+}
+function roundSheetRows(r){
+  const p = S.products[r.pid], P = PLANS[r.id], lots = P.lots, orders = roundOrders(r.id), cols = p.cols;
+  const num = v => (v > EPS ? round6(v) : null);
+  const lotH = l => lotLabel(l);
+  const rows = [];
+  rows.push([{ v: roundTitle(r, p) + (r.date ? "  " + fdate(r.date) : ""), s: 1 }]);
+  rows.push([]);
+  rows.push([{ v: p.word, s: 2 }, ...lots.map(l => ({ v: lotH(l), s: 2 })), { v: "ดึง", s: 2 }, { v: "ใช้", s: 2 }, { v: "เหลือ/ขาด", s: 2 },
+    ...orders.map(o => { const c = S.customers[o.cid], ex = exclShort(o, p); return { v: (o.group ? "[" + o.group + "]\n" : "") + (c ? c.name : "ลูกค้าที่ถูกลบ") + "\n" + modeShort(o) + (ex ? "\n" + ex : "") + (o.status === "packed" ? "\n(จัดแล้ว)" : ""), s: 2 }; })]);
+  for (const c of cols){
+    const pulled = pullSum(r, c.id), used = sum(orders, o => P.rows[o.id].allocC[c.id] || 0), sh = sum(orders, o => P.rows[o.id].shortC[c.id] || 0), lf = leftOf(P, lots, c.id), diff = lf.b;
+    rows.push([{ v: c.name, s: 1 }, ...lots.map(l => num(qget(r.pulls, l.id, c.id))), num(pulled), num(used),
+      sh > SHORT_EPS ? { v: "ขาด " + fmtB(sh), s: 3 } : num(diff), ...orders.map(o => num(P.rows[o.id].allocC[c.id] || 0))]);
+  }
+  rows.push([{ v: "รวม (ตะกร้า)", s: 2 }, ...lots.map(l => ({ v: round6(sum(cols, c => qget(r.pulls, l.id, c.id))), s: 1 })), { v: round6(sum(cols, c => pullSum(r, c.id))), s: 1 }, { v: round6(sum(orders, o => P.rows[o.id].baskets)), s: 1 }, { v: round6(sum(cols, c => leftOf(P, lots, c.id).b)), s: 1 }, ...orders.map(o => ({ v: round6(P.rows[o.id].baskets), s: 1 }))]);
+  rows.push([{ v: "น้ำหนัก (กก.)", s: 2 }, ...lots.map(l => round6(sum(cols, c => qget(r.pulls, l.id, c.id)) * lotKg(l))), round6(sum(lots, l => sum(cols, c => qget(r.pulls, l.id, c.id)) * lotKg(l))), round6(sum(orders, o => P.rows[o.id].kg)), round6(sum(cols, c => leftOf(P, lots, c.id).kg)), ...orders.map(o => round6(P.rows[o.id].kg))]);
+  if (orders.some(o => P.rows[o.id].shortBaskets > SHORT_EPS)) rows.push([{ v: "ขาด (ตะกร้า)", s: 3 }, ...lots.map(() => null), null, null, null, ...orders.map(o => P.rows[o.id].shortBaskets > SHORT_EPS ? { v: round6(P.rows[o.id].shortBaskets), s: 3 } : null)]);
+  return { rows, widths: [14, ...lots.map(() => 14), 9, 9, 12, ...orders.map(() => 16)] };
+}
+async function exportRound(rid){
+  const r = S.rounds[rid], p = r && S.products[r.pid];
+  if (!r || !p || !PLANS[rid]) return;
+  if (!DL){ toast("ดาวน์โหลดไฟล์ไม่ได้ในหน้านี้", true); return; }
+  const { rows, widths } = roundSheetRows(r);
+  const name = ("ใบสั่งของ " + p.name + " " + (r.date || "")).trim().replace(/[\\/:*?"<>|]/g, "-");
+  try { await DL.save({ filename: name + ".xlsx", data: buildXlsx(rows, widths, (p.name + " " + (r.date || "")).slice(0, 30).replace(/[\\/:*?\[\]]/g, "-")) }); toast("บันทึกไฟล์ Excel แล้ว"); }
+  catch (e) { if (!e || e.code !== "declined") toast("บันทึกไฟล์ไม่สำเร็จ", true); }
+}
+
+/* ---------- stock: daily ledger ---------- */
+function viewStock(){
+  const prods = sortedProducts();
+  let h = `<div class="bar-row"><div><h2>สต็อกรายวัน</h2><div class="sum">บันทึกของเข้าแต่ละวัน ของที่เหลือจะยกมาแสดงเป็นของเก่าในวันถัดไป นับเป็นตะกร้า ส่วนการดึงไปใช้ทำในใบสั่งของ</div></div><div class="pbtns w-only"><button class="btn" data-act="addprod">+ เพิ่มสินค้า</button><button class="btn primary" data-act="restock" data-id="${esc(UI.spid || "")}">+ เติมสต็อก</button></div></div>`;
+  if (!prods.length) return h + emptyBlock("ยังไม่มีสินค้า", "เพิ่มสินค้าแรก ตั้งชื่อและเบอร์ที่มี แล้วกดเติมสต็อก", '<button class="btn primary w-only" data-act="addprod">+ เพิ่มสินค้า</button>');
+  if (!UI.spid || !S.products[UI.spid]) UI.spid = prods[0].id;
+  if (!UI.sday) UI.sday = todayStr();
+  const p = S.products[UI.spid], D = UI.sday, today = todayStr();
+  h += '<div class="pchips" role="group" aria-label="เลือกสินค้า">' + prods.map(q => `<button type="button" class="pc" data-act="spick" data-id="${esc(q.id)}" aria-pressed="${q.id === p.id}">${esc(q.name)}</button>`).join("") + "</div>";
+  const lots = lotsOf(p.id);
+  const days = Array.from(new Set(lots.map(l => l.date).filter(Boolean))).sort().reverse().slice(0, 8);
+  h += `<div class="daynav"><button type="button" class="btn sm" data-act="dprev" aria-label="วันก่อนหน้า">◀</button><input type="date" id="sday" value="${esc(D)}" aria-label="เลือกวันที่"><button type="button" class="btn sm" data-act="dnext" aria-label="วันถัดไป">▶</button><button type="button" class="btn sm" data-act="dtoday"${D === today ? " disabled" : ""}>วันนี้</button><strong>${esc(fdate(D))}${D === today ? " (วันนี้)" : ""}</strong><button type="button" class="btn sm w-only" data-act="editprod" data-id="${esc(p.id)}" style="margin-left:auto">แก้ไขสินค้า/เบอร์</button></div>`;
+  if (days.length) h += '<div class="dchips" role="group" aria-label="วันที่มีบันทึก"><small>วันที่มีบันทึก:</small>' + days.map(d => `<button type="button" class="dchip" data-act="dpick" data-d="${esc(d)}" aria-pressed="${d === D}">${esc(fdate(d))}</button>`).join("") + "</div>";
+  if (!p.cols.length) return h + emptyBlock("สินค้านี้ยังไม่มี" + esc(p.word), "กดแก้ไขสินค้าเพื่อเพิ่ม", "");
+  const rds = roundsOfProduct(p.id);
+  const startRem = (l, cid) => Math.max(0, (Number(l.received[cid]) || 0) - sum(rds.filter(r => (r.date || "") < D), r => takenBy(r, l.id, cid, D)));
+  const carried = lots.filter(l => l.date && l.date < D).map(l => ({ l, v: p.cols.map(c => startRem(l, c.id)) })).filter(x => sum(x.v, z => z) > EPS);
+  const fresh = lots.filter(l => l.date === D).map(l => ({ l, v: p.cols.map(c => Number(l.received[c.id]) || 0) }));
+  if (!carried.length && !fresh.length) return h + emptyBlock("ยังไม่มีสต็อกของวันนี้", "กด เติมสต็อก เพื่อบันทึกของที่เข้ามา ถ้ามีของเหลือจากวันก่อน จะขึ้นมาให้ที่นี่เอง", `<button class="btn primary w-only" data-act="restock" data-id="${esc(p.id)}">+ เติมสต็อก</button>`);
+  const all = carried.concat(fresh);
+  const startTot = p.cols.map((c, i) => sum(all, x => x.v[i]));
+  const usedTot = p.cols.map(c => sum(rds.filter(r => r.date === D), r => pullSum(r, c.id)));
+  const endTot = startTot.map((v, i) => Math.max(0, v - usedTot[i]));
+  const kgTot = sum(all, x => sum(x.v, z => z) * lotKg(x.l));
+  const AG = ageRanks(all.map(x => x.l));
+  const row = x => `<tr><th class="c1${ageCls(AG, x.l, "agel")}" scope="row"><button type="button" class="btn sm ghost edt w-only" data-act="editlot" data-id="${esc(x.l.id)}">แก้ไข</button><span class="rn">${esc(x.l.name)}${Number(x.l.basketKg) > 0 ? " ×" + fmt(x.l.basketKg) : ""}</span><span class="ro2">${freshChip(x.l)}${ageChip(AG, x.l)}${x.l.kind ? `<span class="chip">${esc(x.l.kind)}</span>` : ""}${x.l.time ? `<span class="chip">${esc(x.l.time)} น.</span>` : ""}${x.l.date < D ? `<span class="chip">รับ ${esc(fdate(x.l.date))}</span>` : ""}${x.l.note ? `<span class="chip">${esc(x.l.note)}</span>` : ""}</span></th>${x.v.map(v => v > EPS ? `<td><b>${fmtB(v)}</b></td>` : '<td class="zero">–</td>').join("")}<td><b>${fmtB(sum(x.v, z => z))}</b></td></tr>`;
+  h += `<div class="mx"><table class="m"><thead><tr><th class="c1">ชุด / ของใคร</th>${p.cols.map(c => `<th><span class="vw">${esc(p.word)}</span><span class="vn">${esc(c.name)}</span></th>`).join("")}<th>รวม</th></tr></thead><tbody>`;
+  if (carried.length) h += `<tr class="grp"><td colspan="${p.cols.length + 2}">ของเก่ายกมาจากวันก่อน (เหลือตอนเริ่มวัน)</td></tr>` + carried.map(row).join("");
+  if (fresh.length) h += `<tr class="grp"><td colspan="${p.cols.length + 2}">ของที่รับเข้าวันนี้</td></tr>` + fresh.map(row).join("");
+  h += `<tr class="r-tot"><th class="c1" scope="row">รวมสต็อกวันนี้</th>${startTot.map(v => `<td><b>${v > EPS ? fmtB(v) : "–"}</b></td>`).join("")}<td><b>${fmtB(sum(startTot, z => z))}</b></td></tr>`;
+  if (sum(usedTot, z => z) > EPS) h += `<tr><th class="c1" scope="row">ดึงไปใช้ในใบสั่งของ</th>${usedTot.map(v => `<td>${v > EPS ? fmtB(v) : "–"}</td>`).join("")}<td>${fmtB(sum(usedTot, z => z))}</td></tr>`;
+  h += `<tr class="r-end"><th class="c1" scope="row">${D === today ? "เหลือตอนนี้" : "เหลือสิ้นวัน"}</th>${endTot.map(v => `<td><b>${v > EPS ? fmtB(v) : "–"}</b></td>`).join("")}<td><b>${fmtB(sum(endTot, z => z))}</b></td></tr>`;
+  h += `</tbody></table></div>${ageLegend(AG)}<div class="sum">รวม ${fmtB(sum(startTot, z => z))} ตะกร้า (ประมาณ ${fmt(kgTot)} กก. ตามน้ำหนักของแต่ละชุด)</div>`;
+  return h;
+}
+
+function viewCustomers(){
+  const cs = sortedCustomers();
+  let h = `<div class="bar-row"><div><h2>ลูกค้า</h2><div class="sum">ใส่หมวดหมู่ให้ลูกค้าได้ (เช่น พิษณุโลก) ตอนทำใบสั่งของจะดึงทั้งหมวดมาได้ในครั้งเดียว ลูกค้าที่ใช้บ่อยจะอยู่ก่อน</div></div><button class="btn primary w-only" data-act="addcust">+ เพิ่มลูกค้า</button></div>`;
+  if (!cs.length) return h + emptyBlock("ยังไม่มีลูกค้า", "เพิ่มรายชื่อลูกค้า หรือพิมพ์ชื่อใหม่ตอนเพิ่มลูกค้าในใบสั่งของก็ได้", '<button class="btn primary w-only" data-act="addcust">+ เพิ่มลูกค้า</button>');
+  const oo = openOrders(), fq = custFreq();
+  const card = c => { const n = oo.filter(o => o.cid === c.id).length, u = fq[c.id] || 0;
+    return `<div class="card pcard"><div class="top2"><div><h3>${esc(c.name)}${sampleTag(c)}</h3><div class="meta">${c.group ? `<span class="chip">${esc(c.group)}</span>` : ""}${c.phone ? `<span class="chip">${esc(c.phone)}</span>` : ""}<span class="wchip">${Number(c.basketKg) > 0 ? fmt(c.basketKg) + " กก./ตะกร้า" : "ใช้ค่ามาตรฐาน " + fmt(defKg()) + " กก."}</span></div></div><div class="pbtns w-only"><button class="btn sm" data-act="editcust" data-id="${esc(c.id)}">แก้ไข</button></div></div>${c.note ? `<div class="note">${esc(c.note)}</div>` : ""}<div class="sum">${n ? n + " ใบที่ยังไม่จัด" : "ไม่มีออเดอร์ค้าง"}${u ? " · ใช้มาแล้ว " + u + " ครั้ง" : ""}</div></div>`; };
+  const fc = freqCustomers(), groups = custGroups();
+  const sec = (title, list) => list.length ? `<h3 class="gsec">${esc(title)} <small>${list.length} ราย</small></h3><div class="pgrid">${list.map(card).join("")}</div>` : "";
+  if (!groups.length) h += '<div class="pgrid">' + fc.map(card).join("") + "</div>";
+  else h += groups.map(g => sec(g, fc.filter(c => String(c.group || "").trim() === g))).join("") + sec("ยังไม่มีหมวดหมู่", fc.filter(c => !String(c.group || "").trim()));
+  return h;
+}
+function viewConfig(){
+  const lookCard = `<div class="card help"><h3>หน้าตาของหน้านี้</h3><p class="sum">ตั้งได้ตามที่ชอบ ใช้เฉพาะเครื่องที่คุณเปิดอยู่ ไม่กระทบคนอื่น</p><div class="fld"><span class="lbl">โหมดสว่าง / มืด</span><div class="seg" role="group" aria-label="โหมด">${[["light", "☀ โหมดเช้า (สว่าง)"], ["dark", "☾ โหมดกลางคืน (มืด)"], ["auto", "ตามเครื่อง"]].map(x => `<button type="button" data-act="lookmode" data-v="${x[0]}" aria-pressed="${LOOK.mode === x[0]}">${x[1]}</button>`).join("")}</div></div><div class="fld"><span class="lbl">ขนาดตัวอักษรและปุ่ม (ขยายทั้งหน้า)</span><div class="seg" role="group" aria-label="ขนาด">${ZOOMS.map(x => `<button type="button" data-act="lookzoom" data-v="${x[0]}" aria-pressed="${LOOK.zoom === x[0]}">${x[1]}</button>`).join("")}</div></div><div class="fld"><span class="lbl">ชุดสี</span><div class="swatches">${Object.keys(PALS).map(k => `<button type="button" class="pal" data-act="lookpal" data-v="${k}" aria-pressed="${LOOK.pal === k}"><span class="sw">${PALS[k].c.map(c => `<i style="background:${c}"></i>`).join("")}</span><span>${PALS[k].n}</span></button>`).join("")}</div></div></div>`;
+  const plist = sortedProducts();
+  const prodCard = `<div class="card"><h3>สินค้าและลำดับ</h3><p class="sum" style="margin:4px 0 8px">สินค้าอันแรกจะอยู่หน้าสุดในรายการ และเป็นตัวเลือกเริ่มต้นตอนสร้างใบสั่งของ เพิ่มสินค้าได้ที่นี่ ที่หน้าสต็อกรายวัน หรือตอนสร้างใบสั่งของ</p><div class="plist">${plist.map((q, i) => `<div class="prow"><span class="pno">${i + 1}</span><b>${esc(q.name)}</b><small>${q.cols.length} ${esc(q.word)}</small><span class="sp"></span><span class="w-only prow-b">${i > 0 ? `<button type="button" class="btn sm" data-act="ptop" data-id="${esc(q.id)}">ขึ้นบนสุด</button><button type="button" class="btn sm" data-act="pup" data-id="${esc(q.id)}" aria-label="เลื่อนขึ้น">↑</button>` : ""}${i < plist.length - 1 ? `<button type="button" class="btn sm" data-act="pdown" data-id="${esc(q.id)}" aria-label="เลื่อนลง">↓</button>` : ""}<button type="button" class="btn sm" data-act="editprod" data-id="${esc(q.id)}">แก้ไข</button></span></div>`).join("")}</div><div class="rowx" style="margin-top:10px"><button type="button" class="btn sm primary w-only" data-act="addprod">+ เพิ่มสินค้า</button></div></div>`;
+  return lookCard + prodCard + `<div class="card"><h3>น้ำหนักต่อตะกร้ามาตรฐาน</h3><p class="sum" style="margin:4px 0 12px">สต็อกและออเดอร์นับเป็นตะกร้า ค่านี้ใช้คำนวณน้ำหนักรวมเป็นกิโลกรัมเมื่อชุดหรือลูกค้าไม่ได้ระบุน้ำหนักเอง</p><div class="inl"><input id="cfg-w" type="number" inputmode="decimal" step="any" min="0" value="${esc(defKg())}" aria-label="น้ำหนักต่อตะกร้ามาตรฐาน"> <span>กก. ต่อ 1 ตะกร้า</span></div></div>
+  <div class="card help"><h3>ใช้งานยังไง</h3><ol><li>แท็บ สต็อกรายวัน: กด เติมสต็อก เลือกวันและเวลา เพิ่มชื่อทีละชุด (เช่น ตะวัน ×23) ติ๊กใหม่หรือเก่า ใส่จำนวนตะกร้าของแต่ละเบอร์ ของที่เหลือจะยกมาแสดงในวันถัดไปเอง</li><li>แท็บ ออเดอร์: กด สร้างใบสั่งของใหม่ เลือกสินค้า จะได้ตารางแบบใบสั่งของ แถวคือเบอร์</li><li>ฝั่งซ้าย: กด + ดึงสต็อก เลือกชุดที่จะใช้วันนี้ แล้วพิมพ์จำนวนที่ดึงในช่องได้เลย หรือใส่ลูกค้าก่อนแล้วกด ดึงตามออเดอร์ ให้ระบบดึงจากชุดเก่าก่อน</li><li>ฝั่งขวา: กด + ลูกค้า เลือกรูปแบบการสั่ง ลูกค้าแบบ เจาะเบอร์ พิมพ์จำนวนในช่องได้ตรงๆ ลูกค้าแบบ รวม หรือ เอาที่เหลือ ระบบคำนวณจากของที่ดึงมาวางไว้</li></ol><p>ลูกค้ามี 3 แบบ ระบบจัดตามลำดับนี้</p><ul><li><b>เจาะเบอร์</b> ใส่จำนวนตะกร้าของแต่ละเบอร์ จัดก่อนเสมอ ถ้าไม่พอช่องจะขึ้นสีแดงว่าขาดเท่าไหร่</li><li><b>รวม ไม่เจาะเบอร์</b> ใส่จำนวนตะกร้ารวม ระบบกระจายตามของที่ดึงมา เลือกเบอร์หรือชุดที่ไม่เอาได้</li><li><b>เอาที่เหลือ</b> เอาของที่เหลือหลังลูกค้าคนอื่น ยกเว้นที่ไม่เอา ตั้งเป็นเปอร์เซ็นต์ได้ 100% คือเกือบทั้งหมด 30% คือเอาแต่น้อย</li></ul><p>ถ้าพอใจกับตัวเลขที่คำนวณให้แล้ว กด ล็อกเบอร์ ที่หัวคอลัมน์ลูกค้า จะเปลี่ยนเป็นเจาะเบอร์ตามตัวเลขนั้น จะได้ไม่เปลี่ยนตามของที่ดึงอีก ใบสั่งของแต่ละวันแยกกัน ของที่ดึงแล้วจะหักออกจากสต็อกทันที ถ้าดึงเกินใช้ก็พิมพ์ลดจำนวนที่ดึง สต็อกจะคืนให้</p></div>
+  <div class="card help"><h3>ให้ทีมงานช่วยกรอก</h3><p>ข้อมูลทั้งหมดอยู่ในหน้านี้และทุกคนที่เปิดเห็นตรงกัน ถ้าอยากให้คนในทีมช่วยกรอกด้วย ให้แชร์หน้านี้แล้วให้สิทธิ์ผู้ร่วมใช้งาน ส่วนคนที่ให้ดูอย่างเดียวจะเห็นแต่แก้ไม่ได้</p></div>
+  <div class="card"><h3>ล้างโปรแกรม</h3><p class="sum" style="margin:4px 0 10px">ลบข้อมูลทั้งหมด ได้แก่ สินค้า ลูกค้า สต็อก ใบสั่งของ และประวัติ ให้โปรแกรมว่างเปล่า กู้คืนไม่ได้</p><button type="button" class="btn danger w-only" data-act="wipe">ล้างโปรแกรมทั้งหมด</button></div>`;
+}
+function openWipe(){
+  const cnt = [S.products, S.customers, S.lots, S.rounds, S.orders, S.logs || {}].map(m => Object.keys(m).length);
+  const m = modal("ล้างโปรแกรมทั้งหมด", `<p>จะลบถาวร: สินค้า ${cnt[0]} · ลูกค้า ${cnt[1]} · ชุดสต็อก ${cnt[2]} · ใบสั่งของ ${cnt[3]} · ออเดอร์ลูกค้า ${cnt[4]} · ประวัติ ${cnt[5]} รายการ กู้คืนไม่ได้เลย</p><div class="fld"><label for="wipe-t">พิมพ์คำว่า <b>ล้าง</b> เพื่อยืนยัน</label><input id="wipe-t" autocomplete="off"></div>`, '<button type="button" class="btn" data-close>ยกเลิก</button><span class="sp"></span><button type="submit" class="btn danger" id="wipe-go" disabled>ล้างทั้งหมด</button>');
+  const t = $("#wipe-t", m.body), go = $("#wipe-go", m.form);
+  t.addEventListener("input", () => { go.disabled = t.value.trim() !== "ล้าง"; });
+  m.form.addEventListener("submit", async e => {
+    e.preventDefault(); if (t.value.trim() !== "ล้าง") return;
+    go.disabled = true;
+    const ok = await safe(async () => {
+      for (const [col, mp] of [["orders", S.orders], ["rounds", S.rounds], ["lots", S.lots], ["customers", S.customers], ["products", S.products], ["logs", S.logs || {}]])
+        for (const id of Object.keys(mp)) await DB.doc(col + "/" + id).delete();
+    }, "ล้างโปรแกรมแล้ว");
+    if (ok){ m.close(); location.hash = "plan"; schedule(); }
+  });
+  t.focus();
+}
+
+/* ---------- data writes ---------- */
+/* lock / unlock a customer's column. Locked = the numbers are frozen as they are now and nothing on it can be edited until it is unlocked */
+async function toggleDone(oid){
+  const o = S.orders[oid]; if (!o) return;
+  const body = Object.assign({}, o); delete body.id; delete body.frozen;
+  if (o.status === "packed") body.status = "open";
+  else {
+    body.status = "packed";
+    const p = S.products[o.pid], row = p && PLANS[o.rid] && PLANS[o.rid].rows[oid];
+    if (row && o.mode !== "exact"){ const fz = {}; p.cols.forEach(c => { const n = row.allocC[c.id] || 0; if (n > EPS) fz[c.id] = round6(n); }); body.frozen = fz; }
+  }
+  await safe(() => DB.doc("orders/" + oid).set(body), body.status === "packed" ? "ล็อกแล้ว" : "ปลดล็อกแล้ว");
+}
+function isLocked(oid, say){ const o = S.orders[oid]; if (o && o.status === "packed"){ if (say !== false) toast("ล็อกอยู่ กดปลดล็อกก่อนจึงจะแก้ได้", true); return true; } return false; }
+async function lockOrder(oid){
+  const o = S.orders[oid], p = o && S.products[o.pid], row = p && PLANS[o.rid] && PLANS[o.rid].rows[oid];
+  if (!row) return;
+  const qty = {};
+  p.cols.forEach(c => { const n = row.allocC[c.id] || 0; if (n > EPS) qty[c.id] = round6(n); });
+  const ord = o.mode === "total" && Number(o.total) > 0 ? Math.floor(Number(o.total)) : round6(sum(Object.values(qty), z => z));
+  await safe(() => DB.doc("orders/" + oid).update({ mode: "exact", qty, ordered: ord }), "ล็อกเบอร์ตามที่คำนวณได้แล้ว");
+}
+async function setOrderKg(oid, val){
+  const o = S.orders[oid]; if (!o) return;
+  const n = Number(val), body = Object.assign({}, o); delete body.id; body.basketKg = n > 0 ? n : null;
+  await safe(() => DB.doc("orders/" + oid).set(body)); schedule();
+}
+async function writeManual(o, manual){
+  const body = Object.assign({}, o); delete body.id; body.manual = manual;
+  await safe(() => DB.doc("orders/" + o.id).set(body)); schedule();
+}
+async function setManual(oid, cid, val){
+  const o = S.orders[oid]; if (!o || o.mode === "exact") return;
+  const row = PLANS[o.rid] && PLANS[o.rid].rows[oid], cur = row ? row.allocC[cid] || 0 : 0, isMan = !!(o.manual && cid in o.manual);
+  const manual = Object.assign({}, o.manual || {});
+  if (val === "" && isMan) delete manual[cid];
+  else { const n = round6(Math.max(0, Number(val) || 0)); if (!isMan && Math.abs(n - cur) < EPS){ schedule(); return; } manual[cid] = n; }
+  await writeManual(o, manual);
+}
+async function setPull(rid, lid, cid, val){
+  const rd = S.rounds[rid], l = S.lots[lid]; if (!rd || !l) return;
+  let n = Number(val); if (!(n >= 0)) n = 0;
+  const mx = pullMax(rd, l, cid);
+  if (n > mx + EPS){ toast(`ชุดนี้เหลือให้ดึงแค่ ${fmtB(mx)} ตะกร้า`, true); n = mx; }
+  n = round6(n);
+  if (n === qget(rd.pulls, lid, cid)){ schedule(); return; }
+  await safe(() => DB.doc("rounds/" + rid).update({ pulls: { [lid]: { [cid]: n } } }));
+  schedule();
+}
+async function setQty(oid, cid, val){
+  let n = Number(val); if (!(n >= 0)) n = 0; n = round6(n);
+  const o = S.orders[oid]; if (!o) return;
+  if (n === (Number(o.qty[cid]) || 0)){ schedule(); return; }
+  await safe(() => DB.doc("orders/" + oid).update({ qty: { [cid]: n } }));
+  schedule();
+}
+async function removeLotColumn(rid, lid){
+  const rd = S.rounds[rid], l = S.lots[lid]; if (!rd) return;
+  if (isAdhoc(rd)){
+    if (!(await askConfirm(`ลบชุด ${l ? lotLabel(l) : ""} ออกจากใบเฉพาะกิจนี้? (ไม่กระทบสต็อกจริง)`, "ลบชุด"))) return;
+    const b2 = Object.assign({}, rd); delete b2.id; b2.pulls = Object.assign({}, rd.pulls); delete b2.pulls[lid];
+    await safe(async () => { await DB.doc("rounds/" + rid).set(b2); await DB.doc("lots/" + lid).delete(); }, "ลบชุดแล้ว"); schedule(); return;
+  }
+  if (flat(rd.pulls[lid]) > 0 && !(await askConfirm(`เอาชุด ${l ? lotLabel(l) : ""} ออกจากใบนี้? สต็อกที่ดึงมา ${fmtB(flat(rd.pulls[lid]))} ตะกร้าจะคืนเข้าสต็อก`, "เอาออก"))) return;
+  const body = Object.assign({}, rd); delete body.id; body.pulls = Object.assign({}, rd.pulls); delete body.pulls[lid];
+  await safe(() => DB.doc("rounds/" + rid).set(body), "เอาชุดออกแล้ว");
+}
+async function runAutoPull(rid){
+  const rd = S.rounds[rid], p = rd && S.products[rd.pid]; if (!p) return;
+  const orders = roundOrders(rid);
+  if (!orders.length){ toast("ใส่ลูกค้าก่อน แล้วค่อยกด ดึงตามออเดอร์", true); return; }
+  const other = {};
+  for (const r2 of Object.values(S.rounds)) if (r2.id !== rid) Object.keys(r2.pulls || {}).forEach(lid => Object.keys(r2.pulls[lid] || {}).forEach(c => { other[K(lid, c)] = (other[K(lid, c)] || 0) + takenBy(r2, lid, c, rd.date); }));
+  const pulls = autoPull(p, lotsOf(p.id), rd.pulls, other, orders, S.customers, defKg(), rd.date);
+  const before = sum(Object.keys(rd.pulls || {}), lid => flat(rd.pulls[lid])), after = sum(Object.keys(pulls), lid => flat(pulls[lid]));
+  if (after - before < EPS){ const sl = shortList(orders).length ? shortList(orders) : orders.filter(o => { const r = PLANS[o.rid] && PLANS[o.rid].rows[o.id]; return r && Object.keys(r.shortC || {}).length; }), hasMan = orders.some(o => o.mode !== "exact" && Object.keys(o.manual || {}).length);
+    toast(sl.length ? (hasMan ? "ที่ยังขาดมีช่องที่แก้เอง ระบบไม่ดึงสต็อกเพิ่มให้ ดึงเองทางซ้ายได้" : "สต็อกไม่พอแล้ว ดึงเพิ่มไม่ได้ ลองเติมสต็อกก่อน") : "ของที่ดึงมาพอสำหรับออเดอร์แล้ว", !!sl.length); return; }
+  const flatPulls = {}; Object.keys(pulls).forEach(lid => { flatPulls[lid] = pulls[lid]; });
+  const ok = await safe(() => DB.doc("rounds/" + rid).update({ pulls: flatPulls }));
+  if (ok){ schedule(); toast("ดึงเพิ่ม " + fmtB(after - before) + " ตะกร้า"); }
+}
+async function removeSample(){
+  if (!(await askConfirm("ลบข้อมูลตัวอย่างทั้งหมด (ที่มีป้าย ตัวอย่าง) ข้อมูลที่คุณเพิ่มหรือแก้เองจะไม่ถูกลบ", "ลบตัวอย่าง"))) return;
+  await safe(async () => {
+    for (const pair of [["orders", S.orders], ["rounds", S.rounds], ["lots", S.lots], ["products", S.products], ["customers", S.customers]])
+      for (const x of Object.values(pair[1])) if (x.sample) await DB.doc(pair[0] + "/" + x.id).delete();
+  }, "ลบข้อมูลตัวอย่างแล้ว");
+}
+
+/* ---------- dialogs ---------- */
+function numInput(id, attrs, val, ph){
+  return `<input id="${id}" type="number" inputmode="decimal" step="any" min="0" ${attrs} value="${val == null || val === "" ? "" : esc(val)}" placeholder="${esc(ph || "")}">`;
+}
+function openRound(rid){
+  const ex = rid ? S.rounds[rid] : null;
+  const prods = sortedProducts();
+  if (!ex && !prods.length){ toast("เพิ่มสินค้าก่อน", true); return; }
+  const hasOrders = ex ? roundOrders(ex.id).length > 0 || flat(ex.pulls) > 0 || Object.keys(ex.pulls || {}).length > 0 : false;
+  const d = ex ? clone(ex) : { pid: prods[0].id, title: "", date: todayStr(), note: "", pname: "", pcols: "2, 3, 4, 5, 6, 7", pword: "เบอร์", mode: "normal" };
+  const m = modal(ex ? "แก้ไขหัวข้อใบสั่งของ" : "สร้างใบสั่งของใหม่", `
+    ${ex ? (isAdhoc(ex) ? '<p class="hint">โหมดเฉพาะกิจ (สต็อกกรอกเอง ไม่ยุ่งกับสต็อกจริง)</p>' : "") : `<div class="fld"><label for="r-mode">โหมดใบสั่งของ</label><select id="r-mode" data-f="mode"><option value="normal"${d.mode === "adhoc" ? "" : " selected"}>โหมดปกติ: ดึงจากสต็อกที่มี เลือกลูกค้า</option><option value="adhoc"${d.mode === "adhoc" ? " selected" : ""}>โหมดเฉพาะกิจ: กรอกสต็อกเอง ไม่ยุ่งกับสต็อกจริง</option></select></div>`}
+    <div class="fld"><label for="r-pid">สินค้าที่จะแยก</label><select id="r-pid" data-f="pid"${hasOrders ? " disabled" : ""}>${prods.map(q => `<option value="${esc(q.id)}"${q.id === d.pid ? " selected" : ""}>${esc(q.name)}</option>`).join("")}${ex ? "" : '<option value="__new">+ เพิ่มสินค้าใหม่…</option>'}</select>${hasOrders ? '<span class="hint">เปลี่ยนสินค้าไม่ได้เพราะมีลูกค้าหรือสต็อกที่ดึงมาแล้ว</span>' : ""}</div>
+    ${ex ? "" : `<div class="fld" data-newp hidden><label for="r-pname">ชื่อสินค้าใหม่</label><input id="r-pname" data-f="pname" placeholder="เช่น กุ้ง" autocomplete="off"><label for="r-pcols" style="margin-top:8px">เบอร์หรือชนิดที่มี (คั่นด้วยจุลภาค)</label><input id="r-pcols" data-f="pcols" value="2, 3, 4, 5, 6, 7" autocomplete="off"><label for="r-pword" style="margin-top:8px">เรียกคอลัมน์ว่า</label><input id="r-pword" data-f="pword" value="เบอร์" autocomplete="off"><span class="hint">เพิ่มเบอร์หรือแก้ไขทีหลังได้ที่หน้าตั้งค่า หรือหน้าสต็อกรายวัน</span></div>`}
+    <div class="fld"><label for="r-date">วันที่</label><input id="r-date" type="date" data-f="date" value="${esc(d.date)}"></div>
+    <div class="fld"><label for="r-title">ชื่อใบสั่งของ (ไม่บังคับ)</label><input id="r-title" data-f="title" value="${esc(d.title)}" placeholder="เช่น ส้ม รอบเช้า เว้นว่างจะใช้ชื่อสินค้า" autocomplete="off"></div>
+    <div class="fld"><label for="r-note">หมายเหตุ</label><input id="r-note" data-f="note" value="${esc(d.note)}" autocomplete="off"></div>`,
+    `${ex ? '<button type="button" class="btn danger" data-del>ลบใบนี้</button>' : ""}<span class="sp"></span><button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn primary">${ex ? "บันทึก" : "สร้างใบสั่งของ"}</button>`);
+  m.form.addEventListener("input", e => { if (e.target.dataset.f) d[e.target.dataset.f] = e.target.value; });
+  m.form.addEventListener("change", e => {
+    if (e.target.dataset.f) d[e.target.dataset.f] = e.target.value;
+    if (e.target.id === "r-pid"){ const np = m.form.querySelector("[data-newp]"); if (np){ np.hidden = d.pid !== "__new"; if (!np.hidden) { const i = np.querySelector("input"); if (i) i.focus(); } } }
+  });
+  m.form.addEventListener("click", async e => {
+    if (!e.target.closest("[data-del]")) return;
+    m.close(); const ok = await deleteRound(ex.id);
+    if (ok){ m.close(); location.hash = "plan"; }
+  });
+  m.form.addEventListener("submit", async e => {
+    e.preventDefault();
+    let newPid = d.pid;
+    if (!ex && d.pid === "__new"){
+      const name = String(d.pname || "").trim();
+      if (!name) return toast("ใส่ชื่อสินค้าใหม่", true);
+      const raw = String(d.pcols || ""), parts = /[,،\n]/.test(raw) ? raw.split(/[,،\n]+/) : raw.split(/\s+/);
+      const names = Array.from(new Set(parts.map(x => x.trim()).filter(Boolean)));
+      if (!names.length) return toast("ใส่เบอร์หรือชนิดอย่างน้อย 1 รายการ", true);
+      if (prods.some(q => q.name === name)) return toast("มีสินค้าชื่อนี้แล้ว เลือกจากรายการได้เลย", true);
+      newPid = rid6("p");
+      const pb = { name, word: String(d.pword || "").trim() || "เบอร์", cols: names.map(n => ({ id: rid6("c"), name: n })), createdAt: Date.now() };
+      if (!(await safe(() => DB.doc("products/" + newPid).set(pb), "เพิ่มสินค้าแล้ว"))) return;
+      S.products[newPid] = normProduct(Object.assign({}, pb, { id: newPid })); UI.spid = newPid;
+    }
+    const body = { pid: newPid, title: String(d.title || "").trim(), date: d.date || todayStr(), note: String(d.note || "").trim(), createdAt: ex ? ex.createdAt || Date.now() : Date.now() };
+    if (ex && ex.sample) body.sample = true;
+    if (!ex && d.mode === "adhoc") body.adhoc = true;
+    if (ex){
+      const upd = { title: body.title, date: body.date, note: body.note };
+      if (await safe(() => DB.doc("rounds/" + ex.id).update(upd), "บันทึกแล้ว")) m.close();
+      return;
+    }
+    const id = rid6("r");
+    if (await safe(() => DB.doc("rounds/" + id).set(body), "สร้างใบสั่งของแล้ว")){
+      UI.lastPid = newPid; m.close();
+      S.rounds[id] = normRound(Object.assign({}, body, { id })); location.hash = "round-" + id; setTimeout(() => body.adhoc ? openRestock(null, null, id) : openPull(id), 120);
+    }
+  });
+  const f = $("select, input", m.body); if (f) f.focus();
+}
+
+/* resizable dialog: drag the bottom-right grip, or ⤢ for full screen; size is remembered */
+function resizable(m, key){
+  const dlg = m.form, zf = () => (LOOK.zoom || 1);
+  const setSize = (w, h) => { dlg.style.width = w + "px"; dlg.style.height = h + "px"; };
+  try { const sz = JSON.parse(localStorage.getItem(key) || "null"); if (sz && sz.w > 300 && sz.h > 260) setSize(Math.min(sz.w, innerWidth / zf() - 16), Math.min(sz.h, innerHeight / zf() - 16)); } catch (e) {}
+  const grip = document.createElement("div"); grip.className = "rz"; grip.title = "ลากเพื่อขยาย/หด"; grip.setAttribute("aria-label", "ลากเพื่อขยายหรือหดหน้าต่าง"); dlg.appendChild(grip);
+  grip.addEventListener("pointerdown", e => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, y0 = e.clientY, w0 = dlg.offsetWidth, h0 = dlg.offsetHeight, z = zf();
+    const mv = ev => setSize(Math.max(320, Math.min(innerWidth / z - 8, w0 + (ev.clientX - x0) / z * 2)), Math.max(280, Math.min(innerHeight / z - 8, h0 + (ev.clientY - y0) / z * 2)));
+    const up = () => { grip.removeEventListener("pointermove", mv); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up); try { localStorage.setItem(key, JSON.stringify({ w: dlg.offsetWidth, h: dlg.offsetHeight })); } catch (e) {} };
+    grip.addEventListener("pointermove", mv); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
+  });
+  const fsb = document.createElement("button"); fsb.type = "button"; fsb.className = "x"; fsb.textContent = "⤢"; fsb.title = "เต็มจอ / ย่อ"; fsb.setAttribute("aria-label", "เต็มจอหรือย่อ");
+  fsb.addEventListener("click", () => { if (dlg.dataset.full){ delete dlg.dataset.full; dlg.style.width = ""; dlg.style.height = ""; } else { dlg.dataset.full = "1"; setSize(innerWidth / zf() - 8, innerHeight / zf() - 8); } });
+  $(".dh", dlg).insertBefore(fsb, $(".dh .x", dlg));
+}
+
+/* pick lots to pull onto the sheet */
+function openPull(rid){
+  const rd = S.rounds[rid], p = rd && S.products[rd.pid]; if (!p) return;
+  const cand = lotsOf(p.id).filter(l => !rd.pulls[l.id] && (!rd.date || !l.date || l.date <= rd.date) && p.cols.some(c => pullMax(rd, l, c.id) > EPS));
+  if (!cand.length){
+    const m = modal("ดึงสต็อก", `<p>ไม่มีสต็อกเหลือให้ดึงเพิ่มสำหรับสินค้านี้ในวันที่ ${esc(fdate(rd.date))} ${Object.keys(rd.pulls).length ? "(ชุดที่ดึงแล้วอยู่ในตารางแล้ว)" : ""}</p>`, '<button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-go>+ เติมสต็อก</button>');
+    m.form.addEventListener("click", e => { if (e.target.closest("[data-go]")){ m.close(); openRestock(p.id); } });
+    return;
+  }
+  const AG = ageRanks(cand.concat(lotsOf(p.id).filter(l => rd.pulls[l.id])));
+  const use = {};   // lotId -> { colId: baskets } = what is in the "นำไปใช้" box
+  const avail = (l, cid) => round6(pullMax(rd, l, cid));
+  const m = modal("ดึงสต็อกไปใช้", "", '<button type="button" class="btn" data-close>ยกเลิก</button><span class="sp pgap"></span><button type="submit" class="btn primary big">นำไปใช้</button>', "pullov");
+  const kgT = l => Number(l.basketKg) > 0 ? " ×" + fmt(l.basketKg) : "";
+  const total = () => round6(sum(Object.values(use), u => sum(Object.values(u), z => Number(z) || 0)));
+  const dm = l => { const d = l.date ? new Date(l.date + "T00:00:00") : null; return d && !isNaN(d) ? d.getDate() + "/" + (d.getMonth() + 1) : ""; };
+  const ageS = l => { const a = AG.get(l.id); return a ? (a.r === "r" ? '<span class="chip age-r">เก่าสุด</span>' : `<span class="chip age-${a.r}">มีเก่ากว่า</span>`) : ""; };
+  function draw(){
+    const rows = p.cols.filter(c => cand.some(l => avail(l, c.id) > EPS));
+    let h = `<div class="pl-sec"><h3>สต็อกที่มี</h3><p class="hint">ลากหัวชุดหรือช่องตัวเลขไปวางที่กล่อง "นำไปใช้" หรือกดแทนก็ได้</p><div class="mx"><table class="m pl"><thead><tr><th>${esc(p.word)}</th>${cand.map(l => `<th class="dlot" draggable="true" data-lot="${esc(l.id)}"><b>${esc(l.name)}${kgT(l)}</b><div>${freshChip(l)} ${ageS(l)}</div><small>${esc(dm(l))}${l.date && rd.date && l.date < rd.date ? " · เหลือ" : ""}</small><div class="pl-b"><button type="button" class="btn sm" data-addlot="${esc(l.id)}">ทั้งชุด ↓</button><button type="button" class="btn sm ghost" data-blank="${esc(l.id)}">วางร่าง</button></div></th>`).join("")}</tr></thead><tbody>${rows.map(c => `<tr><th scope="row">${esc(c.name)}</th>${cand.map(l => { const v = avail(l, c.id); const taken = use[l.id] && Number(use[l.id][c.id]) > 0; return v > EPS ? `<td class="dcell${taken ? " taken" : ""}" draggable="true" tabindex="0" role="button" data-lot="${esc(l.id)}" data-col="${esc(c.id)}" aria-label="ใช้ ${esc(p.word + " " + c.name)} ของ ${esc(l.name)} ${fmtB(v)} ตะกร้า">${fmtB(v)}</td>` : '<td class="zero">–</td>'; }).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+    const ids = Object.keys(use), urows = p.cols.filter(c => ids.some(id => avail(S.lots[id], c.id) > EPS));
+    h += `<div class="pl-sec"><h3>นำไปใช้</h3><div class="usebox${ids.length ? "" : " empty"}" data-drop>` + (ids.length
+      ? `<div class="mx"><table class="m pl"><thead><tr><th>${esc(p.word)}</th>${ids.map(id => { const l = S.lots[id]; return `<th class="ulot"><button type="button" class="btn sm ghost rmx" data-rmuse="${esc(id)}" aria-label="เอาออก ${esc(l.name)}">✕</button><b>${esc(l.name)}${kgT(l)}</b><div>${freshChip(l)} ${ageS(l)}</div><small>${esc(dm(l))}</small></th>`; }).join("")}</tr></thead><tbody>${urows.map(c => `<tr><th scope="row">${esc(c.name)}</th>${ids.map(id => { const l = S.lots[id]; const mx = avail(l, c.id); return mx > EPS ? `<td><input class="cin" type="number" inputmode="decimal" step="any" min="0" max="${mx}" data-uv="${esc(id)}|${esc(c.id)}" value="${Number(use[id][c.id]) > 0 ? esc(use[id][c.id]) : ""}" placeholder="–" aria-label="นำไปใช้ ${esc(p.word + " " + c.name)}"><small>มี ${fmtB(mx)}</small></td>` : '<td class="zero">–</td>'; }).join("")}</tr>`).join("")}</tbody></table></div>`
+      : '<p class="muted">ลากสต็อกมาวางที่นี่</p>') + `<div class="sum" data-usetot>นำไปใช้ ${fmtB(total())} ตะกร้า</div></div></div>`;
+    m.body.innerHTML = h;
+  }
+  const addLot = (lid, blank) => { const l = S.lots[lid]; if (!l) return; use[lid] = {}; if (!blank) p.cols.forEach(c => { const v = avail(l, c.id); if (v > EPS) use[lid][c.id] = v; }); draw(); };
+  const addCell = (lid, cid) => { const l = S.lots[lid]; if (!l) return; use[lid] = use[lid] || {}; use[lid][cid] = avail(l, cid); draw(); };
+  const drop = box => box && box.classList.remove("over");
+  m.form.addEventListener("dragstart", e => {
+    const t = e.target.closest && e.target.closest("[draggable]"); if (!t) return;
+    e.dataTransfer.setData("text/plain", JSON.stringify({ lot: t.dataset.lot, col: t.dataset.col || null })); e.dataTransfer.effectAllowed = "copy";
+  });
+  m.form.addEventListener("dragover", e => { const b = e.target.closest("[data-drop]"); if (b){ e.preventDefault(); b.classList.add("over"); } });
+  m.form.addEventListener("dragleave", e => { const b = e.target.closest("[data-drop]"); if (b && !b.contains(e.relatedTarget)) drop(b); });
+  m.form.addEventListener("drop", e => {
+    const b = e.target.closest("[data-drop]"); if (!b) return; e.preventDefault();
+    let x = null; try { x = JSON.parse(e.dataTransfer.getData("text/plain")); } catch (err) {}
+    if (x && x.lot){ if (x.col) addCell(x.lot, x.col); else addLot(x.lot, false); }
+  });
+  m.form.addEventListener("click", e => {
+    const b = e.target.closest("[data-addlot],[data-blank],[data-rmuse],.dcell"); if (!b) return;
+    if (b.dataset.addlot) addLot(b.dataset.addlot, false);
+    else if (b.dataset.blank) addLot(b.dataset.blank, true);
+    else if (b.dataset.rmuse){ delete use[b.dataset.rmuse]; draw(); }
+    else if (b.classList.contains("dcell")) addCell(b.dataset.lot, b.dataset.col);
+  });
+  m.form.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("dcell")){ e.preventDefault(); addCell(e.target.dataset.lot, e.target.dataset.col); } });
+  m.form.addEventListener("input", e => {
+    const t = e.target; if (!t.dataset.uv) return;
+    const [lid, cid] = t.dataset.uv.split("|"), l = S.lots[lid]; if (!l) return;
+    const v = Math.max(0, Math.min(avail(l, cid), Number(t.value) || 0));
+    use[lid][cid] = v;
+    const tot = m.body.querySelector("[data-usetot]"); if (tot) tot.textContent = "นำไปใช้ " + fmtB(total()) + " ตะกร้า";
+  });
+  m.form.addEventListener("change", e => { const t = e.target; if (t.dataset.uv){ const [lid, cid] = t.dataset.uv.split("|"); const v = Number(use[lid] && use[lid][cid]) || 0; t.value = v > 0 ? v : ""; } });
+  m.form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const ids = Object.keys(use);
+    if (!ids.length) return toast("ลากสต็อกมาวางที่กล่อง นำไปใช้ ก่อน", true);
+    const add = {};
+    ids.forEach(lid => { const l = S.lots[lid]; add[lid] = {}; p.cols.forEach(c => { add[lid][c.id] = Math.min(avail(l, c.id), Number(use[lid][c.id]) || 0); }); });
+    if (await safe(() => DB.doc("rounds/" + rid).update({ pulls: add }), total() > EPS ? "นำไปใช้แล้ว" : "เพิ่มคอลัมน์แล้ว พิมพ์จำนวนในช่องได้เลย")) m.close();
+  });
+  resizable(m, "pull-size");
+  draw();
+}
+
+/* add several customers at once: one column per customer, everything about the order goes down the column */
+function openAddCustomers(rid){
+  const rd = S.rounds[rid], p = rd && S.products[rd.pid]; if (!rd || !p) return;
+  if (!p.cols.length){ toast("สินค้านี้ยังไม่มี" + p.word, true); return; }
+  const lots = PLANS[rid] ? PLANS[rid].lots : [];
+  const inRound = new Set(roundOrders(rid).map(o => o.cid));
+  const D = []; let selMode = false, sel = new Set(), renKey = null;
+  const mk = (cid, newName, group) => ({ key: rid6("d"), cid: cid || "", newName: newName || "", group: group || "", mode: "exact", qty: {}, total: "", percent: 100, exclCols: [], exclLots: [], basketKg: null, note: "" });
+  const nameOf = x => x.cid ? (S.customers[x.cid] ? S.customers[x.cid].name : "?") : x.newName;
+  const inheritW = x => { const c = S.customers[x.cid]; return c && Number(c.basketKg) > 0 ? Number(c.basketKg) : defKg(); };
+  const m = modal("เพิ่มลูกค้า: " + roundTitle(rd, p), "", '<button type="button" class="btn" data-close>ยกเลิก</button><span class="sp pgap"></span><button type="submit" class="btn primary big">บันทึกลูกค้าทั้งหมด</button>', "pullov addov");
+  resizable(m, "add-size");
+  const poolOf = (x, cid) => sum(lots.filter(l => !x.exclLots.includes(l.id)), l => qget(rd.pulls, l.id, cid));
+  function draw(){
+    const sc = $(".acwrap", m.body), sl = sc ? sc.scrollLeft : 0, stp = sc ? sc.scrollTop : 0;
+    const runs = grpRuns(D), n = D.length;
+    let h = `<div class="rowx"><span class="hint" style="flex:1">ลูกค้าแต่ละคนคือ 1 คอลัมน์ กรอกลงมาตามแถว กด + เพิ่มลูกค้า ทางขวาเพื่อเพิ่มคอลัมน์ ลูกค้าที่ใช้บ่อยจะอยู่ก่อน</span>`
+      + (selMode ? `<b>ติ๊กคอลัมน์ที่จะรวมกลุ่ม (${sel.size})</b><button type="button" class="btn sm primary" data-gok${sel.size ? "" : " disabled"}>ตั้งเป็นกลุ่ม</button><button type="button" class="btn sm" data-gcancel>ยกเลิก</button>`
+        : `<button type="button" class="btn sm" data-gmode${D.filter(x => !x.group).length > 1 ? "" : " disabled"}>จัดกลุ่มเอง</button>`) + `</div>`;
+    h += `<div class="acwrap"><table class="ac"><thead><tr class="gr1"><th class="lbl"></th>`;
+    h += runs.map(r => {
+      const first = D[r.from], c = r.to - r.from + 1;
+      if (!r.g) return `<th class="gh0" colspan="${c}"></th>`;
+      return `<th class="gh" colspan="${c}">${renKey === first.key ? `<input class="gin" data-gin="${esc(first.key)}" value="${esc(r.g)}" maxlength="40" aria-label="ชื่อกลุ่ม">` : `<button type="button" class="gname" data-gren="${esc(first.key)}" title="กดเพื่อเปลี่ยนชื่อกลุ่ม">${esc(r.g)}<span class="pen" aria-hidden="true">✎</span></button>`}<span class="gb"><button type="button" class="btn sm ghost" data-gmv="${r.from}|-1" aria-label="ย้ายกลุ่มไปซ้าย"${canMoveUnit(D, r.from, -1) ? "" : " disabled"}>◀</button><button type="button" class="btn sm ghost" data-gmv="${r.from}|1" aria-label="ย้ายกลุ่มไปขวา"${canMoveUnit(D, r.from, 1) ? "" : " disabled"}>▶</button><button type="button" class="btn sm ghost" data-gun="${r.from}">ปลดกลุ่ม</button></span></th>`;
+    }).join("");
+    h += `<th class="addc" rowspan="2"><button type="button" class="addbtn" data-addcol>+<br>เพิ่มลูกค้า</button></th></tr><tr><th class="lbl">ลูกค้า</th>`;
+    h += D.map((x, i) => `<th class="ch"><button type="button" class="btn sm ghost rmx" data-drm="${i}" aria-label="เอา ${esc(nameOf(x))} ออก">✕ เอาออก</button>${selMode && !x.group ? `<label class="selc"><input type="checkbox" data-dsel="${esc(x.key)}"${sel.has(x.key) ? " checked" : ""}> เลือก</label>` : ""}<b class="cn">${esc(nameOf(x))}</b>${x.cid ? "" : '<span class="chip">ใหม่</span>'}${inRound.has(x.cid) ? '<span class="chip age-y">มีในใบนี้แล้ว</span>' : ""}<div class="mv"><button type="button" class="btn sm ghost" data-dmv="${i}|-1" aria-label="ย้ายไปซ้าย"${(x.group ? canMoveIn(D, i, -1) : canMoveUnit(D, i, -1)) ? "" : " disabled"}>◀</button><button type="button" class="btn sm ghost" data-dmv="${i}|1" aria-label="ย้ายไปขวา"${(x.group ? canMoveIn(D, i, 1) : canMoveUnit(D, i, 1)) ? "" : " disabled"}>▶</button></div></th>`).join("");
+    h += `</tr></thead><tbody>`;
+    const row = (label, cell, cls) => `<tr${cls ? ` class="${cls}"` : ""}><th class="lbl" scope="row">${label}</th>${D.map((x, i) => `<td>${cell(x, i)}</td>`).join("")}</tr>`;
+    if (!n) h += `<tr><th class="lbl"></th><td colspan="3" class="muted" style="max-width:none">ยังไม่มีลูกค้า กด + เพิ่มลูกค้า ทางขวา</td></tr>`;
+    else {
+      h += row("รูปแบบสั่ง", (x, i) => `<div class="seg" role="group" aria-label="รูปแบบการสั่ง">${["exact", "total", "rest"].map(k => `<button type="button" data-dmode="${i}|${k}" aria-pressed="${x.mode === k}">${MODE[k]}</button>`).join("")}</div>`);
+      h += row("จำนวนตะกร้า", (x, i) => x.mode === "total" ? `<input class="cin" type="number" inputmode="numeric" min="0" step="1" data-df="${i}|total" value="${esc(x.total)}" placeholder="รวมกี่ตะกร้า" aria-label="จำนวนตะกร้ารวม ${esc(nameOf(x))}">` : x.mode === "rest" ? `<input class="cin" type="number" inputmode="decimal" min="0" max="100" step="any" data-df="${i}|percent" value="${esc(x.percent)}" aria-label="เปอร์เซ็นต์ที่เอา ${esc(nameOf(x))}"><small>% ของที่เหลือ</small>` : `<span class="muted">ใส่ที่แถวเบอร์ด้านล่าง</span>`);
+      h += row("น้ำหนัก/ตะกร้า (กก.)", (x, i) => `<input class="cin" type="number" inputmode="decimal" min="0" step="any" data-df="${i}|basketKg" value="${x.basketKg == null ? "" : esc(x.basketKg)}" placeholder="${esc(fmt(inheritW(x)))}" aria-label="น้ำหนักต่อตะกร้า ${esc(nameOf(x))}">`);
+      h += row(`ไม่เอา${esc(p.word)}`, (x, i) => x.mode === "exact" ? `<span class="muted">–</span>` : `<div class="rowx">${p.cols.map(c => `<button type="button" class="tog ex" data-dexc="${i}|${esc(c.id)}" aria-pressed="${x.exclCols.includes(c.id)}">${esc(c.name)}</button>`).join("")}</div>`);
+      if (lots.length > 1) h += row("ไม่เอาชุด", (x, i) => `<div class="rowx">${lots.map(l => `<button type="button" class="tog ex" data-dexl="${i}|${esc(l.id)}" aria-pressed="${x.exclLots.includes(l.id)}">${esc(lotLabel(l))}</button>`).join("")}</div>`);
+      h += `<tr class="sec"><th class="lbl">แบบเจาะเบอร์</th>${D.map(() => "<td>จำนวนตะกร้าแต่ละ" + esc(p.word) + "</td>").join("")}</tr>`;
+      for (const c of p.cols) h += row(`${esc(p.word)} ${esc(c.name)}<br><small class="muted">ดึงมา ${fmtB(sum(lots, l => qget(rd.pulls, l.id, c.id)))}</small>`, (x, i) => x.mode === "exact" ? `<input class="cin" type="number" inputmode="decimal" min="0" step="any" data-dq="${i}|${esc(c.id)}" value="${Number(x.qty[c.id]) > 0 ? esc(x.qty[c.id]) : ""}" placeholder="–" aria-label="${esc(nameOf(x) + " " + p.word + " " + c.name)}">` : `<span class="muted">–</span>`);
+      h += row("หมายเหตุ", (x, i) => `<input data-df="${i}|note" value="${esc(x.note)}" placeholder="ไม่บังคับ" autocomplete="off" aria-label="หมายเหตุ ${esc(nameOf(x))}">`);
+    }
+    h += `</tbody></table></div><div class="sum" data-adsum></div>`;
+    m.body.innerHTML = h;
+    const sc2 = $(".acwrap", m.body); if (sc2){ sc2.scrollLeft = sl; sc2.scrollTop = stp; const r1 = $(".gr1", sc2); if (r1) sc2.style.setProperty("--gh", r1.offsetHeight + "px"); }
+    sum2();
+    if (renKey){ const inp = $("[data-gin]", m.body); if (inp){ inp.focus(); inp.select(); } }
+  }
+  function sum2(){
+    const el = $("[data-adsum]", m.body); if (!el) return;
+    const ex = D.filter(x => x.mode === "exact"); const b = round6(sum(ex, x => sum(Object.values(x.qty), z => Number(z) || 0)));
+    el.textContent = D.length ? `ลูกค้า ${D.length} ราย${ex.length ? " · แบบเจาะเบอร์รวม " + fmtB(b) + " ตะกร้า" : ""}` : "";
+  }
+  function commitRename(key, v){
+    renKey = null; const i = D.findIndex(x => x.key === key); if (i < 0) return draw();
+    const r = grpRuns(D).find(z => i >= z.from && i <= z.to); v = String(v || "").trim();
+    for (let k = r.from; k <= r.to; k++) D[k].group = v;
+    draw();
+  }
+  function addMany(list, group){
+    list.forEach(c => D.push(mk(c.id, "", group || "")));
+    draw();
+    const sc = $(".acwrap", m.body); if (sc) sc.scrollLeft = sc.scrollWidth;
+  }
+  function openPicker(){
+    const taken = new Set(D.filter(x => x.cid).map(x => x.cid)), fq = custFreq(), list = freqCustomers().filter(c => !taken.has(c.id)), groups = custGroups();
+    const pm = modal("เลือกลูกค้า", "", '<button type="button" class="btn" data-close>ยกเลิก</button><span class="sp pgap"></span><button type="submit" class="btn primary big">เพิ่มที่เลือก</button>', "top2");
+    const gcount = g => list.filter(c => String(c.group || "").trim() === g).length;
+    pm.body.innerHTML = `<div class="fld"><label for="pk-q">ค้นหาชื่อ</label><input id="pk-q" autocomplete="off" placeholder="พิมพ์ชื่อลูกค้า"></div>`
+      + (groups.length ? `<div class="fld"><span class="lbl">เอาทั้งหมวดหมู่ (ได้เป็นกลุ่มคอลัมน์)</span><div class="rowx">${groups.map(g => `<button type="button" class="btn" data-pgrp="${esc(g)}"${gcount(g) ? "" : " disabled"}>${esc(g)} (${gcount(g)})</button>`).join("")}</div></div>` : "")
+      + `<div class="fld"><span class="lbl">เลือกเป็นรายคน (ใช้บ่อยอยู่บนสุด)</span><div class="pkl">${list.length ? list.map(c => `<label class="pkr" data-pn="${esc(String(c.name).toLowerCase())}"><input type="checkbox" data-pk="${esc(c.id)}"><span style="flex:1"><b>${esc(c.name)}</b>${c.group ? ` <span class="chip">${esc(c.group)}</span>` : ""}</span><small class="muted">${fq[c.id] ? "ใช้ " + fq[c.id] + " ครั้ง" : ""}${inRound.has(c.id) ? " · มีในใบนี้แล้ว" : ""}</small></label>`).join("") : '<p class="muted">ไม่มีลูกค้าที่ยังไม่ได้เลือก</p>'}</div></div>`
+      + `<div class="fld"><label for="pk-new">หรือเพิ่มลูกค้าใหม่</label><div class="rowx"><input id="pk-new" autocomplete="off" placeholder="ชื่อลูกค้าใหม่" style="flex:1"><button type="button" class="btn" data-pnew>+ เพิ่ม</button></div></div>`;
+    $("#pk-q", pm.body).addEventListener("input", e => { const q = e.target.value.trim().toLowerCase(); pm.body.querySelectorAll(".pkr").forEach(r => { r.hidden = !!q && r.dataset.pn.indexOf(q) < 0; }); });
+    pm.form.addEventListener("click", e => {
+      const g = e.target.closest("[data-pgrp]"), nw = e.target.closest("[data-pnew]");
+      if (g){ const gg = g.dataset.pgrp, cs = list.filter(c => String(c.group || "").trim() === gg); pm.close(); addMany(cs, gg); }
+      else if (nw){
+        const inp = $("#pk-new", pm.body), nm = inp.value.trim(); if (!nm) return toast("ใส่ชื่อลูกค้าใหม่", true);
+        const ex = Object.values(S.customers).find(c => String(c.name).trim().toLowerCase() === nm.toLowerCase());
+        if (ex && taken.has(ex.id)) return toast("ลูกค้าคนนี้อยู่ในตารางแล้ว", true);
+        if (!ex && D.some(x => !x.cid && x.newName.trim().toLowerCase() === nm.toLowerCase())) return toast("ชื่อนี้อยู่ในตารางแล้ว", true);
+        pm.close(); D.push(ex ? mk(ex.id) : mk("", nm)); draw(); const sc = $(".acwrap", m.body); if (sc) sc.scrollLeft = sc.scrollWidth;
+      }
+    });
+    pm.form.addEventListener("submit", e => {
+      e.preventDefault(); const ids = Array.from(pm.body.querySelectorAll("[data-pk]:checked")).map(x => x.dataset.pk);
+      if (!ids.length) return toast("ติ๊กเลือกลูกค้าก่อน หรือกดเอาทั้งหมวดหมู่", true);
+      pm.close(); addMany(ids.map(id => S.customers[id]).filter(Boolean), "");
+    });
+    $("#pk-q", pm.body).focus();
+  }
+  m.form.addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.dq){ const [i, cid] = t.dataset.dq.split("|"); if (t.value === "") delete D[i].qty[cid]; else D[i].qty[cid] = Number(t.value); sum2(); }
+    else if (t.dataset.df){ const [i, k] = t.dataset.df.split("|"); D[i][k] = k === "basketKg" ? (t.value === "" ? null : Number(t.value)) : t.value; }
+  });
+  m.form.addEventListener("change", e => {
+    const t = e.target;
+    if (t.dataset.dsel){ if (t.checked) sel.add(t.dataset.dsel); else sel.delete(t.dataset.dsel); draw(); }
+  });
+  m.form.addEventListener("keydown", e => {
+    const t = e.target; if (!t.dataset || !t.dataset.gin) return;
+    if (e.key === "Enter"){ e.preventDefault(); commitRename(t.dataset.gin, t.value); } else if (e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); renKey = null; draw(); }
+  });
+  m.form.addEventListener("focusout", e => { const t = e.target; if (t.dataset && t.dataset.gin && renKey) commitRename(t.dataset.gin, t.value); });
+  const flip = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
+  m.form.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    if (d.addcol !== undefined) openPicker();
+    else if (d.drm !== undefined){ const x = D[Number(d.drm)]; if (x){ sel.delete(x.key); D.splice(Number(d.drm), 1); draw(); } }
+    else if (d.dmode){ const [i, k] = d.dmode.split("|"); D[i].mode = k; draw(); }
+    else if (d.dexc){ const [i, c] = d.dexc.split("|"); flip(D[i].exclCols, c); draw(); }
+    else if (d.dexl){ const [i, l] = d.dexl.split("|"); flip(D[i].exclLots, l); draw(); }
+    else if (d.dmv){ const [i, dir] = d.dmv.split("|").map(Number); const out = moveItem(D, i, dir); if (out !== D){ D.splice(0, D.length, ...out); draw(); } }
+    else if (d.gmv){ const [i, dir] = d.gmv.split("|").map(Number); const out = moveUnit(D, i, dir); if (out !== D){ D.splice(0, D.length, ...out); draw(); } }
+    else if (d.gun !== undefined){ const r = grpRuns(D).find(z => Number(d.gun) >= z.from && Number(d.gun) <= z.to); if (r){ for (let k = r.from; k <= r.to; k++) D[k].group = ""; draw(); toast("ปลดกลุ่มแล้ว ย้ายคอลัมน์ได้อิสระ"); } }
+    else if (d.gren){ renKey = d.gren; draw(); }
+    else if (d.gmode !== undefined){ selMode = true; sel = new Set(); draw(); }
+    else if (d.gcancel !== undefined){ selMode = false; sel = new Set(); draw(); }
+    else if (d.gok !== undefined){
+      const picked = D.filter(x => sel.has(x.key)); if (!picked.length) return;
+      const pos = D.findIndex(x => sel.has(x.key)), rest = D.filter(x => !sel.has(x.key));
+      picked.forEach(x => { x.group = "กลุ่มใหม่"; }); rest.splice(pos, 0, ...picked); D.splice(0, D.length, ...rest);
+      renKey = picked[0].key; selMode = false; sel = new Set(); draw();
+    }
+  });
+  m.form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!D.length) return toast("กด + เพิ่มลูกค้า ก่อน", true);
+    for (const x of D){
+      if (x.mode === "total" && !(Math.floor(Number(x.total) || 0) >= 1)) return toast(nameOf(x) + ": ใส่จำนวนตะกร้ารวมอย่างน้อย 1", true);
+      if (x.mode === "rest" && !(Number(x.percent) > 0)) return toast(nameOf(x) + ": ใส่เปอร์เซ็นต์ที่ต้องการ", true);
+    }
+    const ok = await safe(async () => {
+      const made = {}, base = Date.now();
+      for (let i = 0; i < D.length; i++){
+        const x = D[i]; let cid = x.cid;
+        if (!cid){
+          const nm = x.newName.trim(), k = nm.toLowerCase(), ex = Object.values(S.customers).find(c => String(c.name).trim().toLowerCase() === k);
+          cid = ex ? ex.id : made[k];
+          if (!cid){ cid = rid6("c"); made[k] = cid; await DB.doc("customers/" + cid).set({ name: nm, group: "", phone: "", note: "", basketKg: null, createdAt: Date.now() }); }
+        }
+        const body = { rid, pid: p.id, cid, mode: x.mode, qty: {}, total: 0, exclLots: x.exclLots.filter(v => S.lots[v]), exclCols: [], percent: 100,
+          basketKg: Number(x.basketKg) > 0 ? Number(x.basketKg) : null, note: String(x.note || "").trim(), group: x.group || "", status: "open", seq: base + i, createdAt: base };
+        if (x.mode === "exact"){ p.cols.forEach(c => { const q = Number(x.qty[c.id]); if (q > 0) body.qty[c.id] = q; }); body.ordered = round6(sum(Object.values(body.qty), z => z)); }
+        else {
+          body.exclCols = x.exclCols.filter(v => p.cols.some(c => c.id === v));
+          if (x.mode === "total") body.total = Math.floor(Number(x.total) || 0); else body.percent = Math.min(100, Number(x.percent) || 0);
+        }
+        await DB.doc("orders/" + rid6("o")).set(body);
+      }
+    }, "เพิ่มลูกค้า " + D.length + " ราย แล้ว");
+    if (ok) m.close();
+  });
+  draw();
+}
+
+function openOrder(oid, rid0){
+  const ex = oid ? S.orders[oid] : null;
+  const rid = ex ? ex.rid : rid0, rd = S.rounds[rid], p = rd && S.products[rd.pid];
+  if (!rd || !p) return;
+  if (!p.cols.length){ toast("สินค้านี้ยังไม่มี" + p.word, true); return; }
+  const d = ex ? clone(ex) : { cid: "", mode: "exact", qty: {}, total: "", exclLots: [], exclCols: [], percent: 100, basketKg: null, note: "" };
+  d.newName = "";
+  const lots = PLANS[rid] ? PLANS[rid].lots : [];
+  const inRound = new Set(roundOrders(rid).filter(o => !ex || o.id !== ex.id).map(o => o.cid));
+  const m = modal(ex ? "ตั้งค่าลูกค้า" : "เพิ่มลูกค้า: " + roundTitle(rd, p), "",
+    `${ex ? '<button type="button" class="btn danger" data-del>ลบ</button>' : ""}<span class="sp"></span><button type="button" class="btn" data-close>ยกเลิก</button>${ex ? '<button type="submit" class="btn primary">บันทึก</button>' : '<button type="submit" class="btn">บันทึก</button><button type="submit" class="btn primary" data-next>บันทึกและเพิ่มคนต่อไป</button>'}`);
+  const cust = () => S.customers[d.cid];
+  const inherit = () => cust() && Number(cust().basketKg) > 0 ? Number(cust().basketKg) : defKg();
+  const effW = () => Number(d.basketKg) > 0 ? Number(d.basketKg) : inherit();
+  const poolNow = c => sum(lots.filter(l => !d.exclLots.includes(l.id)), l => qget(rd.pulls, l.id, c));
+  function draw(){
+    const def = defKg();
+    let h = `<div class="fld"><label for="o-cid">ลูกค้า</label><select id="o-cid" data-bind="cid">${d.cid ? "" : '<option value="">เลือกลูกค้า…</option>'}${sortedCustomers().map(c => `<option value="${esc(c.id)}"${c.id === d.cid ? " selected" : ""}>${esc(c.name)}${inRound.has(c.id) ? " (มีในใบนี้แล้ว)" : ""}</option>`).join("")}<option value="__new"${d.cid === "__new" ? " selected" : ""}>+ เพิ่มลูกค้าใหม่…</option></select></div>`;
+    if (d.cid === "__new") h += `<div class="fld"><label for="o-new">ชื่อลูกค้าใหม่</label><input id="o-new" data-bind="newName" value="${esc(d.newName)}" placeholder="เช่น ร้านป้าแดง" autocomplete="off"></div>`;
+    h += `<div class="fld"><span class="lbl">รูปแบบการสั่ง</span><div class="seg" role="group" aria-label="รูปแบบการสั่ง">${["exact", "total", "rest"].map(k => `<button type="button" data-mode="${k}" aria-pressed="${d.mode === k}">${MODE[k]}</button>`).join("")}</div></div>`;
+    if (d.mode === "exact"){
+      h += `<div class="fld"><span class="lbl">จำนวนตะกร้าที่ลูกค้าเอา แยกตาม${esc(p.word)} (พิมพ์ในตารางใบสั่งของแทนก็ได้)</span><div class="rwrap"><table class="rt"><thead><tr>${p.cols.map(c => `<th><span>${esc(p.word)}</span><span class="vn">${esc(c.name)}</span></th>`).join("")}</tr></thead><tbody><tr>${p.cols.map(c => `<td>${numInput("q-" + c.id, `data-c="${esc(c.id)}" aria-label="${esc(p.word + " " + c.name)}"`, d.qty[c.id], "0")}<span class="hint">ดึงมา ${fmtB(poolNow(c.id))}</span></td>`).join("")}</tr></tbody></table></div></div>`;
+    } else {
+      if (d.mode === "total") h += `<div class="fld"><label for="o-total">จำนวนตะกร้ารวม</label>${numInput("o-total", 'data-bind="total"', d.total, "เช่น 8")}<span class="hint">ระบบกระจายให้ตามสัดส่วนของที่ดึงมา เป็นตะกร้าเต็ม</span></div>`;
+      else h += `<div class="fld"><label for="o-pct">เอากี่เปอร์เซ็นต์ของที่เหลือ</label>${numInput("o-pct", 'data-bind="percent"', d.percent, "100")}<span class="hint">100 = เอาทั้งหมดที่เหลือจากของที่ดึงมา ต่ำกว่านั้นจัดเป็นตะกร้าเต็ม เช่น 30 คือเอาแต่น้อย</span></div>`;
+      h += `<div class="fld"><span class="lbl">ไม่เอา${esc(p.word)} (กดเลือกได้หลายอัน)</span><div class="rowx">${p.cols.map(c => `<button type="button" class="tog ex" data-exc="${esc(c.id)}" aria-pressed="${d.exclCols.includes(c.id)}">${esc(c.name)}</button>`).join("")}</div></div>`;
+    }
+    if (lots.length > 1) h += `<div class="fld"><span class="lbl">ไม่เอาของชุดไหน (ไม่บังคับ)</span><div class="rowx">${lots.map(l => `<button type="button" class="tog ex" data-exl="${esc(l.id)}" aria-pressed="${d.exclLots.includes(l.id)}">${esc(lotLabel(l))}</button>`).join("")}</div></div>`;
+    h += `<div class="fld"><label for="o-w">น้ำหนักต่อตะกร้า (กก.)</label><div class="rowx">${numInput("o-w", 'data-bind="basketKg"', d.basketKg, fmt(inherit()))}${[def - 1, def, def + 1].map(x => `<button type="button" class="tog" data-w="${x}" aria-pressed="${Number(d.basketKg) === x}">${fmt(x)}</button>`).join("")}</div><span class="hint">เว้นว่าง = ใช้ ${cust() && Number(cust().basketKg) > 0 ? "ค่าของลูกค้ารายนี้" : "ค่ามาตรฐานของร้าน"} (${fmt(inherit())} กก.)</span></div>`;
+    h += `<div class="live" id="live"></div><div class="fld"><label for="o-note">หมายเหตุ</label><input id="o-note" data-bind="note" value="${esc(d.note)}" placeholder="ไม่บังคับ" autocomplete="off"></div>`;
+    m.body.innerHTML = h; live();
+  }
+  function live(){
+    const el = $("#live", m.body); if (!el) return;
+    const w = effW(); let t;
+    if (d.mode === "exact"){ const b = flat(d.qty); t = `รวม ${fmtB(b)} ตะกร้า × ${fmt(w)} กก. = ${fmt(b * w)} กก.`; }
+    else if (d.mode === "total"){ const b = Math.floor(Number(d.total) || 0); t = `รวม ${b} ตะกร้า × ${fmt(w)} กก. = ${fmt(b * w)} กก.`; }
+    else t = "จำนวนจริงขึ้นกับของที่ดึงมาและที่เหลือหลังลูกค้าคนก่อนๆ ดูได้ในตารางหลังบันทึก";
+    el.textContent = t;
+  }
+  m.form.addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.bind && t.tagName === "INPUT"){ const k = t.dataset.bind; d[k] = k === "basketKg" ? (t.value === "" ? null : Number(t.value)) : t.value; }
+    else if (t.dataset.c){ if (t.value === "") delete d.qty[t.dataset.c]; else d.qty[t.dataset.c] = Number(t.value); }
+    live();
+  });
+  m.form.addEventListener("change", e => {
+    const t = e.target;
+    if (t.tagName === "SELECT" && t.dataset.bind){
+      d[t.dataset.bind] = t.value; draw();
+      if (d.cid === "__new"){ const n = $("#o-new", m.body); if (n) n.focus(); }
+    }
+  });
+  const flip = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
+  m.form.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.mode){ d.mode = b.dataset.mode; draw(); }
+    else if (b.dataset.w){ d.basketKg = Number(b.dataset.w); draw(); }
+    else if (b.dataset.exc){ flip(d.exclCols, b.dataset.exc); draw(); }
+    else if (b.dataset.exl){ flip(d.exclLots, b.dataset.exl); draw(); }
+    else if (b.hasAttribute("data-del")) del();
+  });
+  async function del(){
+    if (!(await askConfirm("ลบลูกค้าคนนี้ออกจากใบสั่งของ?", "ลบ"))) return;
+    if (await safe(() => DB.doc("orders/" + ex.id).delete(), "ลบแล้ว")) m.close();
+  }
+  m.form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const next = !!(e.submitter && e.submitter.hasAttribute("data-next"));
+    if (!d.cid) return toast("เลือกลูกค้าก่อน", true);
+    if (d.cid === "__new" && !String(d.newName).trim()) return toast("ใส่ชื่อลูกค้าใหม่", true);
+    const body = { rid, pid: p.id, cid: d.cid, mode: d.mode, qty: {}, total: 0, exclLots: d.exclLots.filter(v => S.lots[v]), exclCols: [], percent: 100,
+      basketKg: Number(d.basketKg) > 0 ? Number(d.basketKg) : null, note: String(d.note || "").trim(),
+      group: ex ? ex.group || "" : "", manual: ex ? ex.manual || {} : {}, ordered: 0, status: ex ? ex.status : "open", seq: ex ? ex.seq : Date.now(), createdAt: ex ? ex.createdAt || Date.now() : Date.now() };
+    if (ex && ex.sample) body.sample = true;
+    if (d.mode === "exact"){
+      p.cols.forEach(c => { const n = Number(d.qty[c.id]); if (n > 0) body.qty[c.id] = n; });
+      body.ordered = round6(sum(Object.values(body.qty), z => z));
+      body.exclCols = d.exclCols.filter(v => p.cols.some(c => c.id === v));
+      if (!Object.keys(body.qty).length && !ex && !next) { /* allow empty exact: fill in on the sheet */ }
+    } else {
+      body.exclCols = d.exclCols.filter(v => p.cols.some(c => c.id === v));
+      if (d.mode === "total"){ body.total = Math.floor(Number(d.total) || 0); if (body.total < 1) return toast("ใส่จำนวนตะกร้ารวมอย่างน้อย 1", true); }
+      else { body.percent = Math.min(100, Number(d.percent) || 0); if (body.percent <= 0) return toast("ใส่เปอร์เซ็นต์ที่ต้องการ", true); }
+    }
+    const ok = await safe(async () => {
+      if (d.cid === "__new"){
+        const id = rid6("c");
+        await DB.doc("customers/" + id).set({ name: String(d.newName).trim(), phone: "", note: "", basketKg: null, createdAt: Date.now() });
+        body.cid = id;
+      }
+      await DB.doc("orders/" + (ex ? ex.id : rid6("o"))).set(body);
+    }, "บันทึกแล้ว");
+    if (ok){ m.close(); if (next) setTimeout(() => openOrder(null, rid), 60); }
+  });
+  draw();
+  const f = $("select, input", m.body); if (f) f.focus();
+}
+
+function openCustomer(cid){
+  const ex = cid ? S.customers[cid] : null;
+  const d = ex ? clone(ex) : { name: "", phone: "", note: "", basketKg: null, group: "" };
+  const m = modal(ex ? "แก้ไขลูกค้า" : "เพิ่มลูกค้า", `
+    <div class="fld"><label for="c-name">ชื่อลูกค้า</label><input id="c-name" value="${esc(d.name)}" autocomplete="off"></div>
+    <div class="fld"><label for="c-group">หมวดหมู่ (เช่น พิษณุโลก)</label><input id="c-group" list="c-groups" value="${esc(d.group || "")}" autocomplete="off" placeholder="เว้นว่างได้"><datalist id="c-groups">${custGroups().map(g => `<option value="${esc(g)}">`).join("")}</datalist><span class="hint">พิมพ์ชื่อหมวดใหม่ หรือเลือกหมวดที่มีอยู่</span></div>
+    <div class="fld"><label for="c-phone">เบอร์โทร</label><input id="c-phone" value="${esc(d.phone)}" inputmode="tel" autocomplete="off"></div>
+    <div class="fld"><label for="c-w">น้ำหนักต่อตะกร้าของลูกค้ารายนี้ (กก.)</label>${numInput("c-w", "", d.basketKg, fmt(defKg()))}<span class="hint">เว้นว่าง = ใช้ค่ามาตรฐาน ${fmt(defKg())} กก. ใช้เมื่อลูกค้าสั่ง 21 หรือ 23 กก. เป็นประจำ</span></div>
+    <div class="fld"><label for="c-note">หมายเหตุ</label><textarea id="c-note" rows="2">${esc(d.note)}</textarea></div>`,
+    `${ex ? '<button type="button" class="btn danger" data-del>ลบลูกค้า</button>' : ""}<span class="sp"></span><button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn primary">บันทึก</button>`);
+  m.form.addEventListener("click", async e => {
+    if (!e.target.closest("[data-del]")) return;
+    const mine = Object.values(S.orders).filter(o => o.cid === ex.id);
+    if (!(await askConfirm("ลบลูกค้า " + ex.name + "?" + (mine.length ? ` คอลัมน์ของลูกค้ารายนี้ในใบสั่งของ ${mine.length} รายการจะถูกลบด้วย` : ""), "ลบลูกค้า"))) return;
+    if (await safe(async () => { for (const o of mine) await DB.doc("orders/" + o.id).delete(); await DB.doc("customers/" + ex.id).delete(); }, "ลบลูกค้าแล้ว")){ m.close(); schedule(); }
+  });
+  m.form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = $("#c-name", m.form).value.trim();
+    if (!name) return toast("ใส่ชื่อลูกค้า", true);
+    const w = $("#c-w", m.form).value;
+    const body = { name, group: $("#c-group", m.form).value.trim(), phone: $("#c-phone", m.form).value.trim(), note: $("#c-note", m.form).value.trim(), basketKg: Number(w) > 0 ? Number(w) : null, createdAt: ex ? ex.createdAt || Date.now() : Date.now() };
+    if (ex && ex.sample) body.sample = true;
+    if (await safe(() => DB.doc("customers/" + (ex ? ex.id : rid6("c"))).set(body), "บันทึกลูกค้าแล้ว")) m.close();
+  });
+  $("#c-name", m.form).focus();
+}
+
+function openProduct(pid){
+  const ex = pid ? S.products[pid] : null;
+  const d = ex ? clone(ex) : { name: "", word: "เบอร์", cols: [2, 3, 4, 5, 6, 7].map(n => ({ id: rid6("c"), name: String(n) })) };
+  const m = modal(ex ? "แก้ไขสินค้า" : "เพิ่มสินค้า", "", `${ex ? '<button type="button" class="btn danger" data-del>ลบสินค้า</button>' : ""}<span class="sp"></span><button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn primary">บันทึก</button>`);
+  const recv = cid => sum(lotsOf(ex ? ex.id : ""), l => Number(l.received[cid]) || 0);
+  function draw(){
+    m.body.innerHTML = `
+      <div class="fld"><label for="p-name">ชื่อสินค้า</label><input id="p-name" data-f="name" value="${esc(d.name)}" placeholder="เช่น ส้ม" autocomplete="off"></div>
+      <div class="fld"><label for="p-word">เรียกคอลัมน์ว่า</label><input id="p-word" data-f="word" list="p-words" value="${esc(d.word)}" autocomplete="off"><datalist id="p-words"><option value="เบอร์"><option value="ไซส์"><option value="เกรด"><option value="ชนิด"></datalist></div>
+      <div class="fld"><span class="lbl">${esc(d.word || "เบอร์")}ที่มี</span><div class="vlist">${d.cols.map((c, i) => `<div class="vrow2"><input data-cn="${i}" value="${esc(c.name)}" aria-label="${esc(d.word || "เบอร์")} ที่ ${i + 1}" autocomplete="off"><button type="button" class="btn sm ghost" data-rmc="${i}" aria-label="ลบ">✕</button></div>`).join("")}</div>
+        <div class="rowx" style="margin-top:6px"><button type="button" class="btn sm" data-addc>+ เพิ่ม</button><button type="button" class="btn sm" data-sort>เรียงลำดับ</button><span class="inl"><span class="hint">เติมให้ครบ 1 ถึง</span><input id="p-n" type="number" min="1" max="60" inputmode="numeric" style="width:70px" value="10"><button type="button" class="btn sm" data-fill>เติม</button></span></div></div>`;
+  }
+  m.form.addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.f) d[t.dataset.f] = t.value;
+    else if (t.dataset.cn != null) d.cols[Number(t.dataset.cn)].name = t.value;
+  });
+  m.form.addEventListener("change", e => { if (e.target.dataset.f === "word") draw(); });
+  const sortCols = () => d.cols.sort((a, c) => String(a.name).localeCompare(String(c.name), "th", { numeric: true }));
+  m.form.addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-addc")){ d.cols.push({ id: rid6("c"), name: "" }); draw(); const ins = m.body.querySelectorAll("[data-cn]"); ins[ins.length - 1].focus(); }
+    else if (b.hasAttribute("data-sort")){ sortCols(); draw(); }
+    else if (b.hasAttribute("data-fill")){
+      const n = Math.min(60, Math.max(1, Math.floor(Number($("#p-n", m.body).value) || 0)));
+      const have = new Set(d.cols.map(c => String(c.name).trim()));
+      for (let i = 1; i <= n; i++) if (!have.has(String(i))) d.cols.push({ id: rid6("c"), name: String(i) });
+      sortCols(); draw();
+    }
+    else if (b.dataset.rmc != null){
+      const c = d.cols[Number(b.dataset.rmc)];
+      if (ex && recv(c.id) > 0 && !(await askConfirm(`${d.word} ${c.name} มีสต็อกที่บันทึกไว้แล้ว ลบแล้วตัวเลขส่วนนี้จะไม่แสดง`, "ลบ"))) return;
+      d.cols.splice(Number(b.dataset.rmc), 1); draw();
+    }
+    else if (b.hasAttribute("data-del")){
+      if (openOrders().some(o => o.pid === ex.id)) return toast("สินค้านี้ยังมีใบที่ยังไม่จัดอยู่ ลบใบสั่งของก่อน", true);
+      const rs = roundsOfProduct(ex.id), ls = lotsOf(ex.id);
+      if (!(await askConfirm("ลบสินค้า " + ex.name + " พร้อมประวัติสต็อก " + ls.length + " ชุด" + (rs.length ? ` และใบสั่งของ ${rs.length} ใบ` : "") + "?", "ลบสินค้า"))) return;
+      const ok = await safe(async () => {
+        for (const r of rs){ for (const o of roundOrders(r.id)) await DB.doc("orders/" + o.id).delete(); await DB.doc("rounds/" + r.id).delete(); }
+        for (const l of ls) await DB.doc("lots/" + l.id).delete();
+        await DB.doc("products/" + ex.id).delete();
+      }, "ลบสินค้าแล้ว");
+      if (ok) m.close();
+    }
+  });
+  m.form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = String(d.name).trim();
+    if (!name) return toast("ใส่ชื่อสินค้า", true);
+    const cols = d.cols.map(c => ({ id: c.id, name: String(c.name).trim() })).filter(c => c.name);
+    if (!cols.length) return toast("ใส่" + (d.word || "เบอร์") + "อย่างน้อย 1 รายการ", true);
+    if (new Set(cols.map(c => c.name)).size !== cols.length) return toast("มี" + d.word + "ชื่อซ้ำกัน", true);
+    const body = { name, word: String(d.word).trim() || "เบอร์", cols, createdAt: ex ? ex.createdAt || Date.now() : Date.now() };
+    if (ex && ex.sample) body.sample = true;
+    const id = ex ? ex.id : rid6("p");
+    if (await safe(() => DB.doc("products/" + id).set(body), "บันทึกสินค้าแล้ว")){ if (!ex) UI.spid = id; m.close(); }
+  });
+  draw(); $("#p-name", m.body).focus();
+}
+
+/* add stock: one or several lots at once (name x weight, new/old, quantity per number). Also edits one lot. */
+const usedin_txt = a => a.length ? ` ชุดนี้ถูกดึงไปใช้ใน ${a.length} ใบสั่งของ จะถูกเอาออกจากใบเหล่านั้นด้วย` : "";
+function openRestock(pid0, lotId, adhocRid){
+  const exLot = lotId ? S.lots[lotId] : null;
+  const ar = (exLot && exLot.adhocRid ? S.rounds[exLot.adhocRid] : null) || (adhocRid ? S.rounds[adhocRid] : null);
+  const prods = sortedProducts();
+  if (!prods.length){ toast("เพิ่มสินค้าก่อน", true); return; }
+  const startPid = ar ? ar.pid : exLot ? exLot.pid : (pid0 && S.products[pid0] ? pid0 : (UI.rid && S.rounds[UI.rid] && S.products[S.rounds[UI.rid].pid] ? S.rounds[UI.rid].pid : (UI.spid && S.products[UI.spid] ? UI.spid : prods[0].id)));
+  const blank = () => ({ name: "", kind: "", basketKg: "", fresh: "new", qty: {}, note: "" });
+  const d = { pid: startPid, date: ar ? ar.date || todayStr() : exLot ? exLot.date : todayStr(), time: ar ? "" : exLot ? exLot.time || "" : nowTime(), rows: exLot ? [{ name: exLot.name, kind: exLot.kind || "", basketKg: Number(exLot.basketKg) > 0 ? exLot.basketKg : "", fresh: exLot.fresh, qty: clone(exLot.received), note: exLot.note || "" }] : [blank()] };
+  const m = modal(ar ? (exLot ? "แก้ไขสต็อกเฉพาะกิจ" : "เพิ่มสต็อกเฉพาะกิจ") : exLot ? "แก้ไขชุดสต็อก" : "เติมสต็อก", "", `${exLot ? '<button type="button" class="btn danger" data-del>ลบชุดนี้</button>' : ""}<span class="sp"></span><button type="button" class="btn" data-close>ยกเลิก</button><button type="submit" class="btn primary">บันทึกสต็อก</button>`);
+  const prod = () => S.products[d.pid];
+  const names = () => Array.from(new Set(Object.values(S.lots).map(l => l.name).filter(Boolean)));
+  const lastWeight = nm => { const l = Object.values(S.lots).filter(x => x.name === nm && Number(x.basketKg) > 0).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0]; return l ? l.basketKg : ""; };
+  function draw(){
+    const p = prod(), def = defKg();
+    let h = `<div class="rowx"><select id="rs-pid" data-pid aria-label="สินค้า"${exLot || ar ? " disabled" : ""}>${prods.map(q => `<option value="${esc(q.id)}"${q.id === d.pid ? " selected" : ""}>${esc(q.name)}</option>`).join("")}</select>${ar ? "" : `<input id="rs-date" type="date" data-dt="date" value="${esc(d.date)}" aria-label="วันที่รับของ"><input id="rs-time" type="time" data-dt="time" value="${esc(d.time)}" aria-label="เวลา">`}</div>`;
+    h += `<datalist id="rs-names">${names().map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
+    h += `<div class="rwrap"><table class="rt"><thead><tr><th style="text-align:left">ชื่อ / ของใคร</th>${p.cols.map(c => `<th><span>${esc(p.word)}</span><span class="vn">${esc(c.name)}</span></th>`).join("")}${exLot ? "" : "<th></th>"}</tr></thead><tbody>${d.rows.map((r, i) => `<tr><td class="first"><input class="nm" data-nm="${i}" list="rs-names" value="${esc(r.name)}" placeholder="ชื่อ เช่น ตะวัน" aria-label="ชื่อชุดที่ ${i + 1}" autocomplete="off"><div class="sub"><input data-wt="${i}" type="number" inputmode="decimal" step="any" min="0" value="${esc(r.basketKg)}" placeholder="×${fmt(def)}" aria-label="น้ำหนักต่อตะกร้า กก."><input data-kd="${i}" value="${esc(r.kind)}" placeholder="ชนิด" aria-label="ชนิด เช่น ดี ไม่ดี" style="width:80px"><span class="seg s" role="group" aria-label="ใหม่หรือเก่า"><button type="button" data-fr="${i}|new" aria-pressed="${r.fresh === "new"}">ใหม่</button><button type="button" data-fr="${i}|old" aria-pressed="${r.fresh === "old"}">เก่า</button></span></div></td>${p.cols.map(c => `<td>${numInput("rq-" + i + "-" + c.id, `data-q="${i}|${esc(c.id)}" aria-label="${esc(r.name || "ชุดที่ " + (i + 1))} ${esc(p.word + " " + c.name)}"`, r.qty[c.id], "0")}</td>`).join("")}${exLot ? "" : `<td><button type="button" class="btn sm ghost" data-rmr="${i}" aria-label="ลบแถว">✕</button></td>`}</tr>`).join("")}</tbody></table></div>`;
+    h += `<div class="rowx">${exLot ? "" : '<button type="button" class="btn sm" data-addrow>+ เพิ่มชื่อ</button>'}<span class="hint" id="rs-sum"></span></div><div class="fld"><label for="rs-note">หมายเหตุ (ไม่บังคับ)</label><input id="rs-note" data-note value="${esc(d.rows[0] ? d.rows[0].note : "")}" placeholder="${d.rows.length > 1 ? "ใช้กับทุกชุดที่เติมครั้งนี้" : ""}" autocomplete="off"></div><p class="hint">น้ำหนัก ×กก. ว่างไว้ = ${fmt(def)} กก. ชุดที่ติ๊ก "เก่า" ระบบจะดึงให้ลูกค้าก่อน ตัวเลขทั้งหมดเป็นตะกร้า</p>`;
+    m.body.innerHTML = h; sumLine();
+  }
+  function sumLine(){ const el = $("#rs-sum", m.body); if (el) el.textContent = "รวม " + fmtB(sum(d.rows, r => flat(r.qty))) + " ตะกร้า"; }
+  m.form.addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.nm != null) d.rows[+t.dataset.nm].name = t.value;
+    else if (t.dataset.wt != null) d.rows[+t.dataset.wt].basketKg = t.value === "" ? "" : Number(t.value);
+    else if (t.dataset.kd != null) d.rows[+t.dataset.kd].kind = t.value;
+    else if (t.dataset.q != null){ const [i, c] = t.dataset.q.split("|"); if (t.value === "") delete d.rows[+i].qty[c]; else d.rows[+i].qty[c] = Number(t.value); sumLine(); }
+    else if (t.dataset.note != null) d.rows.forEach(r => { r.note = t.value; });
+    else if (t.dataset.dt) d[t.dataset.dt] = t.value;
+  });
+  m.form.addEventListener("change", e => {
+    const t = e.target;
+    if (t.dataset.pid != null){ d.pid = t.value; d.rows.forEach(r => { r.qty = {}; }); draw(); }
+    else if (t.dataset.nm != null){
+      const r = d.rows[+t.dataset.nm];
+      if (r.basketKg === "" && t.value.trim()){ const w = lastWeight(t.value.trim()); if (w){ r.basketKg = w; const wi = m.body.querySelector(`[data-wt="${t.dataset.nm}"]`); if (wi) wi.value = w; } }
+    }
+  });
+  m.form.addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.fr){ const [i, v] = b.dataset.fr.split("|"); d.rows[+i].fresh = v; draw(); }
+    else if (b.hasAttribute("data-addrow")){ d.rows.push(blank()); draw(); const ins = m.body.querySelectorAll("[data-nm]"); ins[ins.length - 1].focus(); }
+    else if (b.dataset.rmr != null){ if (d.rows.length > 1){ d.rows.splice(+b.dataset.rmr, 1); draw(); } }
+    else if (b.hasAttribute("data-del")){
+      if (ar){ m.close(); removeLotColumn(ar.id, exLot.id); return; }
+      const usedIn = Object.values(S.rounds).filter(r2 => r2.pulls && r2.pulls[exLot.id]);
+      if (!(await askConfirm("ลบชุด " + lotName(exLot) + "?" + (usedin_txt(usedIn)), "ลบชุด"))) return;
+      if (await safe(async () => {
+        for (const r2 of usedIn){ const b2 = Object.assign({}, r2); delete b2.id; b2.pulls = Object.assign({}, r2.pulls); delete b2.pulls[exLot.id]; await DB.doc("rounds/" + r2.id).set(b2); }
+        await DB.doc("lots/" + exLot.id).delete();
+      }, "ลบชุดแล้ว")){ m.close(); schedule(); }
+    }
+  });
+  m.form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const p = prod();
+    const rows = d.rows.filter(r => r.name.trim() || flat(r.qty) > 0);
+    if (!rows.length) return toast("ใส่ชื่อและจำนวนอย่างน้อย 1 ชุด", true);
+    if (rows.some(r => !r.name.trim())) return toast("มีชุดที่ยังไม่ได้ใส่ชื่อ", true);
+    if (rows.some(r => flat(r.qty) <= 0 && !exLot)) return toast("มีชุดที่ยังไม่ได้ใส่จำนวนตะกร้า", true);
+    if (!d.date) return toast("เลือกวันที่", true);
+    const clampList = [];
+    if (exLot && !ar){
+      for (const r2 of Object.values(S.rounds)){ const pl = r2.pulls && r2.pulls[exLot.id]; if (!pl) continue; const np = {}; let ch = false;
+        p.cols.forEach(c => { const v = Number(pl[c.id]) || 0, mx = Number(rows[0].qty[c.id]) || 0, nv = Math.min(v, mx); if (nv > 0) np[c.id] = nv; if (nv < v - EPS) ch = true; });
+        if (ch) clampList.push([r2, np]); }
+      if (clampList.length && !(await askConfirm(`ใส่น้อยกว่าที่ดึงไปใช้แล้ว ระบบจะลดจำนวนที่ดึงในอีก ${clampList.length} ใบสั่งของให้เท่ากับที่มี`, "ตกลง"))) return;
+    }
+    const newPulls = {};
+    const ok = await safe(async () => {
+      for (const r of rows){
+        const received = {}; p.cols.forEach(c => { const n = Number(r.qty[c.id]); if (n > 0) received[c.id] = n; });
+        const body = { pid: d.pid, name: r.name.trim(), kind: r.kind.trim(), basketKg: Number(r.basketKg) > 0 ? Number(r.basketKg) : null, fresh: r.fresh, date: d.date, time: d.time || "", received, note: String(r.note || "").trim(), createdAt: exLot ? exLot.createdAt || Date.now() : Date.now() + rows.indexOf(r) };
+        if (exLot && exLot.sample) body.sample = true;
+        const lid = exLot ? exLot.id : rid6("l");
+        if (ar){ body.adhocRid = ar.id; newPulls[lid] = received; }
+        await DB.doc("lots/" + lid).set(body);
+      }
+      for (const [r2, np] of clampList){ const b2 = Object.assign({}, r2); delete b2.id; b2.pulls = Object.assign({}, r2.pulls, { [exLot.id]: np }); await DB.doc("rounds/" + r2.id).set(b2); }
+      if (ar){
+        const rd0 = S.rounds[ar.id] || ar, b2 = Object.assign({}, rd0); delete b2.id; b2.pulls = Object.assign({}, rd0.pulls, newPulls);
+        await DB.doc("rounds/" + ar.id).set(b2);
+      }
+    }, exLot ? "บันทึกแล้ว" : "เติมสต็อกแล้ว");
+    if (ok && ar){ m.close(); schedule(); return; }
+    if (ok){ if (!UI.rid) { UI.spid = d.pid; UI.sday = d.date; } m.close(); }
+  });
+  draw(); const f = $("input.nm", m.body); if (f && !exLot) f.focus();
+}
+
+/* ---------- events ---------- */
+$("#zoombtn").addEventListener("click", () => setZoom(LOOK.zoom === 1 ? 2 : LOOK.zoom === 2 ? 3 : 1));
+applyLook();
+try { window.matchMedia("(max-width:640px)").addEventListener("change", () => schedule()); } catch (e) {}
+$("#view").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const id = b.dataset.id, a = b.dataset.act;
+  if (a === "newround") openRound();
+  else if (a === "editround") openRound(id);
+  else if (a === "pull") openPull(id);
+  else if (a === "autopull") runAutoPull(id);
+  else if (a === "xlsx") exportRound(id);
+  else if (a === "delround") deleteRound(id);
+  else if (a === "rename") renameRound(id, b);
+  else if (a === "vw"){ UI.vw = Number(b.dataset.v) || 0; try { localStorage.setItem("vw", String(UI.vw)); } catch (e) {} render(); }
+  else if (a === "adv"){ UI.adv = !advOn(); try { localStorage.setItem("adv", UI.adv ? "1" : "0"); } catch (e) {} render(); }
+  else if (a === "rv"){ UI.rv = b.dataset.v; try { localStorage.setItem("rv", UI.rv); } catch (e) {} render(); }
+  else if (a === "lookmode"){ LOOK.mode = b.dataset.v; try { localStorage.setItem("look-mode", LOOK.mode); } catch (e) {} applyLook(); render(); }
+  else if (a === "lookzoom") setZoom(Number(b.dataset.v));
+  else if (a === "lookpal"){ LOOK.pal = b.dataset.v; try { localStorage.setItem("look-pal", LOOK.pal); } catch (e) {} applyLook(); render(); }
+  else if (a === "rview"){ UI.rview = b.dataset.v === "grid" ? "grid" : "list"; try { localStorage.setItem("rview", UI.rview); } catch (e) {} render(); }
+  else if (a === "rmlot") removeLotColumn(id, b.dataset.lid);
+  else if (a === "addord") openAddCustomers(id);
+  else if (a === "mrev"){ const o = S.orders[id]; if (o && !isLocked(id)){ const mm = Object.assign({}, o.manual); delete mm[b.dataset.c]; writeManual(o, mm); } }
+  else if (a === "manreset"){ const o = S.orders[id]; if (o && !isLocked(id)) writeManual(o, {}); }
+  else if (a === "gren") renameGroup(id, b);
+  else if (a === "gun") ungroupRun(id);
+  else if (a === "gmv") moveOnSheet(id, Number(b.dataset.dir), true);
+  else if (a === "omv"){ if (!isLocked(id)) moveOnSheet(id, Number(b.dataset.dir), false); }
+  else if (a === "omv-old") moveOnSheet(id, Number(b.dataset.dir), false);
+  else if (a === "editord"){ if (!isLocked(id)) openOrder(id); }
+  else if (a === "done") toggleDone(id);
+  else if (a === "lock") lockOrder(id);
+  else if (a === "addprod") openProduct();
+  else if (a === "editprod") openProduct(id);
+  else if (a === "restock") openRestock(id);
+  else if (a === "adhocadd") openRestock(null, null, id);
+  else if (a === "wipe") openWipe();
+  else if (a === "editlot") openRestock(null, id);
+  else if (a === "lpick"){ UI.lpid = id; UI.lown = ""; render(); }
+  else if (a === "ptop" || a === "pup" || a === "pdown") moveProduct(id, a === "ptop" ? "top" : a === "pup" ? "up" : "down");
+  else if (a === "lview"){ UI.lview = b.dataset.v; try { localStorage.setItem("lview", UI.lview); } catch (e) {} render(); }
+  else if (a === "lown"){ UI.lown = b.dataset.v || ""; render(); }
+  else if (a === "spick"){ UI.spid = id; render(); }
+  else if (a === "dprev"){ UI.sday = addDays(UI.sday || todayStr(), -1); render(); }
+  else if (a === "dnext"){ UI.sday = addDays(UI.sday || todayStr(), 1); render(); }
+  else if (a === "dtoday"){ UI.sday = todayStr(); render(); }
+  else if (a === "dpick"){ UI.sday = b.dataset.d; render(); }
+  else if (a === "addcust") openCustomer();
+  else if (a === "editcust") openCustomer(id);
+  else if (a === "rmsample") removeSample();
+});
+$("#view").addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "sday"){ if (t.value){ UI.sday = t.value; render(); } return; }
+  if (t.dataset.pl){ const [lid, cid] = t.dataset.pl.split("|"); setPull(UI.rid, lid, cid, t.value); return; }
+  if (t.dataset.qc){ const [oid, cid] = t.dataset.qc.split("|"); if (isLocked(oid)){ schedule(); return; } setQty(oid, cid, t.value); return; }
+  if (t.dataset.qm){ const [oid, cid] = t.dataset.qm.split("|"); if (isLocked(oid)){ schedule(); return; } setManual(oid, cid, t.value); return; }
+  if (t.id === "vw"){ const n = Number(t.value); UI.vw = n > 0 ? n : 0; try { localStorage.setItem("vw", String(UI.vw)); } catch (e) {} render(); return; }
+  if (t.dataset.wo){ if (isLocked(t.dataset.wo)){ schedule(); return; } setOrderKg(t.dataset.wo, t.value); return; }
+  if (t.id !== "cfg-w") return;
+  const n = Number(t.value);
+  if (!(n > 0)){ toast("ใส่น้ำหนักที่มากกว่า 0", true); t.value = defKg(); return; }
+  safe(() => DB.doc("settings/main").set(Object.assign({}, S.settings, { basketKg: n })), "ตั้งน้ำหนักมาตรฐานแล้ว");
+});
+$("#view").addEventListener("focusout", () => { if (pendingRender) setTimeout(() => { if (pendingRender) schedule(); }, 40); });
+function readHash(){
+  const h = location.hash.replace("#", ""); UI.rid = null;
+  if (h.indexOf("round-") === 0){ UI.tab = "plan"; UI.rid = h.slice(6); }
+  else UI.tab = TABS.some(t => t[0] === h) ? h : "plan";
+}
+window.addEventListener("hashchange", () => { readHash(); render(); window.scrollTo(0, 0); });
+
+/* ---------- remote storage (Vercel): same doc/collection interface the page already uses ---------- */
+const Remote = (function(){
+  let pass = ""; try { pass = localStorage.getItem("shop-pass") || ""; } catch (e) {}
+  let role = null, state = { v: 0, c: {} }, ready = false, pending = 0, gen = 0, chain = Promise.resolve(), connecting = null;
+  const subs = [];
+  const isObj = x => x && typeof x === "object" && !Array.isArray(x);
+  const merge = (a, b) => { const o = Object.assign({}, a); Object.keys(b).forEach(k => { const v = b[k]; if (isObj(v) && v.__delete__ === true) delete o[k]; else o[k] = isObj(v) && isObj(o[k]) ? merge(o[k], v) : v; }); return o; };
+  const cl = x => JSON.parse(JSON.stringify(x));
+  const notify = () => subs.slice().forEach(f => { try { f(); } catch (e) { console.error(e); } });
+  async function api(body){
+    const r = await fetch("/api/db", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ pass }, body)) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok){ const e = new Error(j.error || "http " + r.status); e.code = r.status === 401 ? "auth" : (j.code || "unavailable"); throw e; }
+    return j;
+  }
+  function askPass(msg){
+    return new Promise(resolve => {
+      const ov = document.createElement("div"); ov.className = "ov"; ov.style.zIndex = 90;
+      ov.innerHTML = '<form class="dlg" style="max-width:420px"><div class="dh"><h2>เข้าสู่ระบบจัดสินค้า</h2></div><div class="dbody"><div class="fld"><label for="pw">รหัสผ่านร้าน</label><input id="pw" type="password" autocomplete="current-password" style="font-size:18px"><span class="hint" id="pwm" style="color:var(--bad)"></span></div></div><div class="df"><button type="submit" class="btn primary big">เข้าสู่ระบบ</button></div></form>';
+      document.body.appendChild(ov);
+      const f = ov.querySelector("form"), i = ov.querySelector("#pw"), m = ov.querySelector("#pwm"); if (msg) m.textContent = msg; i.focus();
+      f.addEventListener("submit", e => { e.preventDefault(); const v = i.value; if (!v) return; ov.remove(); resolve(v); });
+    });
+  }
+  async function pull(force){
+    const g0 = gen;
+    const j = await api({ action: "read", v: force ? 0 : state.v });
+    role = j.role;
+    if (j.same) return false;
+    if (pending > 0 || gen !== g0) return false;      /* a write started meanwhile: this reply is stale */
+    if (!force && j.v < state.v) return false;
+    state = { v: j.v, c: j.c || {} }; ready = true; notify(); return true;
+  }
+  async function connect(){
+    let msg = "", tries = 0;
+    for (;;){
+      try { await pull(true); break; }
+      catch (e) {
+        if (e.code === "auth"){ pass = await askPass(msg); msg = "รหัสผ่านไม่ถูกต้อง ลองใหม่อีกครั้ง"; continue; }
+        if (++tries < 4){ await new Promise(r => setTimeout(r, 1500)); continue; }
+        throw e;
+      }
+    }
+    try { localStorage.setItem("shop-pass", pass); } catch (e) {}
+    const poll = () => { if (document.visibilityState === "visible" && pending === 0) pull(false).catch(() => {}); };
+    setInterval(poll, 6000); document.addEventListener("visibilitychange", poll); window.addEventListener("focus", poll);
+  }
+  const colDocs = name => Object.keys(state.c[name] || {}).map(id => ({ id, data: () => cl(state.c[name][id]) }));
+  const err = (code, msg) => { const e = new Error(msg || code); e.code = code; return e; };
+  function write(op){
+    const [col, id] = op.path.split("/");
+    state.c[col] = state.c[col] || {};
+    if (op.op === "update" && !(id in state.c[col])) return Promise.reject(err("not_found", "ไม่พบข้อมูล"));
+    if (op.op === "set") state.c[col][id] = cl(op.data); else if (op.op === "update") state.c[col][id] = merge(state.c[col][id], cl(op.data)); else if (op.op === "delete") delete state.c[col][id];
+    pending++; gen++; notify();
+    const p = chain.then(() => api({ action: "write", ops: [op] }));
+    chain = p.catch(() => {});
+    return p.then(j => { pending--; if (pending === 0){ state = { v: j.v, c: j.c }; notify(); } }, e => { pending--; pull(true).catch(() => {}); if (e.code === "auth"){ try { localStorage.removeItem("shop-pass"); } catch (x) {} } throw e; });
+  }
+  const docRef = path => { const [col, id] = path.split("/"); return {
+    id, path,
+    async set(d){ return write({ op: "set", path, data: d }); },
+    async update(d){ return write({ op: "update", path, data: d }); },
+    async delete(){ return write({ op: "delete", path }); },
+    onSnapshot(cb){ const f = () => { const ex = !!(state.c[col] && id in state.c[col]); cb({ id, exists: ex, data: () => ex ? cl(state.c[col][id]) : undefined }); }; subs.push(f); setTimeout(f, 0); return () => { const i = subs.indexOf(f); if (i >= 0) subs.splice(i, 1); }; },
+  }; };
+  const colRef = name => ({ path: name,
+    doc(id){ return docRef(name + "/" + id); },
+    onSnapshot(cb){ const f = () => { const docs = colDocs(name); cb({ docs, size: docs.length }); }; subs.push(f); setTimeout(f, 0); return () => { const i = subs.indexOf(f); if (i >= 0) subs.splice(i, 1); }; },
+  });
+  const db = { doc: docRef, collection: colRef };
+  const downloads = { async save({ filename, data }){
+    const blob = data instanceof Blob ? data : new Blob([data]);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); return { status: "saved" };
+  } };
+  return { async client(){
+    try { if (!connecting) connecting = connect(); await connecting; } catch (e) { console.error(e); return { use: async () => null }; }
+    return { use: async n => n === "db" ? db : n === "downloads" ? downloads : n === "user" ? { can: async () => role === "write" } : null };
+  } };
+})();
+
+/* ---------- boot ---------- */
+function watch(col, key, norm){
+  return DB.collection(col).onSnapshot(snap => {
+    const m = {}; snap.docs.forEach(x => { const o = Object.assign({}, x.data(), { id: x.id }); m[x.id] = norm ? norm(o) : o; });
+    S[key] = m; S.ready[key] = true; S.err = null; schedule();
+  }, e => { S.err = (e && e.code) || "unknown"; schedule(); });
+}
+(async function boot(){
+  readHash(); render();
+  loadTimer = setTimeout(() => { if (!allReady()){ S.slow = true; schedule(); } }, 10000);
+  const cl = await Remote.client();
+  try { DB = cl && cl.use ? await cl.use("db") : null; } catch (e) { DB = null; }
+  try { DL = cl && cl.use ? await cl.use("downloads") : null; } catch (e) { DL = null; }
+  schedule();
+  if (!DB){ S.nodb = true; clearTimeout(loadTimer); render(); return; }
+  try { const u = cl.use ? await cl.use("user") : null; if (u){ S.canWrite = await u.can("data.write"); document.body.classList.toggle("ro", S.canWrite === false); } } catch (e) {}
+  DB.doc("settings/main").onSnapshot(snap => {
+    S.settings = Object.assign({ basketKg: 22 }, snap.exists ? snap.data() : {}); S.ready.settings = true; schedule();
+  }, e => { S.err = (e && e.code) || "unknown"; schedule(); });
+  watch("products", "products", normProduct); watch("customers", "customers"); watch("lots", "lots", normLot); watch("rounds", "rounds", normRound); watch("orders", "orders", normOrder); watch("logs", "logs");
+})();
+})();
+</script>
+</body></html>
